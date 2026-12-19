@@ -1,0 +1,16 @@
+{
+  // These files are compiled by two projects: the site and the owner editor app
+  // (editor/). This stand-alone file keeps the editor's tools from reading the
+  // site's tsconfig, which needs the site's packages installed.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["*.ts"]
+}
