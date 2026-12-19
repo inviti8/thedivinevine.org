@@ -1,5 +1,6 @@
 ---
 import Base from '~/layouts/Base.astro';
+import NewsletterForm from '~/components/NewsletterForm.svelte';
 import ProductCard from '~/components/ProductCard.astro';
 import { getCollection } from 'astro:content';
 import { booking, formatUsd } from '~/lib/site-config';
@@ -66,5 +67,12 @@ const categories = (await getCollection('categories')).sort((a, b) => a.data.ord
     <a href="/about" class="eyebrow mt-6 inline-block">Read more →</a>
   </section>
 
-  <!-- Newsletter signup lands here in phase 5 (DESIGN.md §8). -->
+  <section class="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6">
+    <p class="eyebrow">Newsletter</p>
+    <h2 class="mt-2">Notes from the garden</h2>
+    <p class="mx-auto mt-4 mb-6 max-w-xl text-parchment-dim">
+      New remedies, seasonal notes and journal posts, sent now and then. Unsubscribe at any time.
+    </p>
+    <NewsletterForm client:visible />
+  </section>
 </Base>

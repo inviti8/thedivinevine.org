@@ -2,6 +2,7 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { getEnv } from '~/lib/env';
+import { clientIp, TOO_MANY, withinRateLimit } from '~/lib/forms';
 import { createOrder, markOrderExpired, newOrderId, priceCart, setOrderSession, shippingRates, type CatalogProduct } from '~/lib/orders';
 import { shop } from '~/lib/site-config';
 import { createOrderCheckout } from '~/lib/stripe';
@@ -13,6 +14,11 @@ const UNAVAILABLE = 'Checkout is temporarily unavailable. Please try again short
 export const POST: APIRoute = async ({ request, locals }) => {
   const env = getEnv(locals);
   if (!env.stripeSecretKey) return Response.json({ error: UNAVAILABLE }, { status: 503 });
+
+  // Each call creates an order row and a Stripe session, so cap how fast one visitor can make them.
+  if (!(await withinRateLimit(env.db, 'checkout', clientIp(request), { limit: 20, windowSeconds: 3600 }))) {
+    return Response.json({ error: TOO_MANY }, { status: 429 });
+  }
 
   const body = await request.json().catch(() => null);
   const catalog = new Map<string, CatalogProduct>(

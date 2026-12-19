@@ -39,10 +39,12 @@ Last updated: 2026-10-30.
 
 ## C. Contact + newsletter (DESIGN.md §8)
 
-- [ ] Rate-limit helper over the `rate_limits` table (also apply to `/api/checkout`); honeypot + email validation helpers
-- [ ] `POST /api/contact` → owner email with reply-to = sender; form on `/contact`
-- [ ] Newsletter: subscribe (double opt-in email), confirm and unsubscribe via signed links, owner alert;
-  landing-page form as a Svelte island
+- [x] Rate-limit helper over the `rate_limits` table (also applied to `/api/checkout`); honeypot + email validation
+  helpers (`src/lib/forms.ts`)
+- [x] `POST /api/contact` → owner email with reply-to = sender; form on `/contact`
+- [x] Newsletter: subscribe (double opt-in email), confirm and unsubscribe via signed links, owner alert;
+  landing-page form as a Svelte island; `/newsletter/confirmed`, `/unsubscribed`, `/expired` pages
+- [ ] **Needs Forward Email approval and a `SIGNING_SECRET`:** one real contact message and one real signup
 
 ## D. Booking (DESIGN.md §7)
 

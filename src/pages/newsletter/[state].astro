@@ -1,0 +1,36 @@
+---
+// Landing pages for the newsletter links in emails (/api/newsletter/* redirects here).
+import TextPage from '~/layouts/TextPage.astro';
+
+// Astro runs getStaticPaths on its own, apart from the rest of this block, so the
+// page text has to live inside it and reach the page as props.
+export function getStaticPaths() {
+  const states = {
+    confirmed: {
+      title: "You're subscribed",
+      body: "Thank you for confirming. You'll hear from us now and then with new remedies, seasonal notes and journal posts.",
+    },
+    unsubscribed: {
+      title: "You're unsubscribed",
+      body: "You won't receive any more newsletters from us. You can sign up again from the home page at any time.",
+    },
+    expired: {
+      title: 'This link has expired',
+      body: 'The link is no longer valid. If you were confirming a subscription, sign up again from the home page and we will send a fresh link.',
+    },
+  };
+  return Object.entries(states).map(([state, props]) => ({ params: { state }, props }));
+}
+
+interface Props {
+  title: string;
+  body: string;
+}
+
+const { title, body } = Astro.props;
+---
+
+<TextPage title={title} eyebrow="Newsletter">
+  <p>{body}</p>
+  <p><a href="/">Back to the home page</a></p>
+</TextPage>
