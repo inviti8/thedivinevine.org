@@ -49,6 +49,9 @@ export const journalSchema = (z: Z) =>
     draft: z.boolean().default(false),
   });
 
+export const CATEGORY_FIELD_ORDER = ['name', 'description', 'heroImage', 'order'] as const;
+export const JOURNAL_FIELD_ORDER = ['title', 'excerpt', 'publishedDate', 'author', 'heroImage', 'draft'] as const;
+
 /** The order fields are written in, so a saved file always reads the same way. */
 export const PRODUCT_FIELD_ORDER = [
   'name', 'category', 'priceUsd', 'size', 'weightOz', 'botanicalNames', 'ingredients', 'usage',

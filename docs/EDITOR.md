@@ -229,7 +229,9 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
 2. **Core**: git/gh runner with `check`, clone, sync, save, undo; tested against a local repository. ✅ 2026-12-19
 3. **Products screen**: list, edit, add, photos. The first version she can use. ✅ 2026-12-19
    (verified on Windows against a practice repository; not yet run on a Mac)
-4. **Remaining screens**: categories, journal, shipping, booking.
+4. **Remaining screens**: categories, journal, shipping, booking. ✅ 2026-12-19 (verified on Windows in
+   test mode). Hand-built; a second pass will make sections data-driven, one description file per
+   content folder, so a section can be added without a new app.
 5. **First run and updates**: sign-in flow, fork creation, site-update merge.
 6. **Build workflow** and the unsigned install walkthrough. (Workflow written 2026-12-19, not yet run.)
 7. **MCP server, tier 1** (content) and the Claude connection; the runbook's house rules.

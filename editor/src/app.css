@@ -114,3 +114,21 @@ textarea { resize: vertical; min-height: 5rem; }
 .checks li { padding: 0.35rem 0; display: flex; gap: 0.6rem; }
 .checks .mark { width: 1.4rem; text-align: center; }
 code { background: #ece6d8; padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.9em; }
+
+.tabs { display: flex; gap: 0.25rem; padding: 0 1.5rem; background: var(--plum-deep); }
+.tabs button {
+  border: 0; border-radius: 8px 8px 0 0; background: transparent; color: var(--parchment); opacity: 0.75;
+  padding: 0.55rem 1.1rem;
+}
+.tabs button:hover:not(:disabled) { opacity: 1; }
+.tabs button.current { background: var(--parchment); color: var(--ink); opacity: 1; font-weight: 600; }
+input[type="date"], input[type="time"] {
+  font: inherit; padding: 0.5rem 0.6rem; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.invalid input[type="date"], .invalid input[type="time"] { border-color: var(--danger); }
+.day { display: flex; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
+.day-name { width: 7.5rem; font-weight: 600; padding-top: 0.45rem; }
+.day-hours { flex: 1; display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; }
+.range { display: flex; gap: 0.5rem; align-items: center; }
+.card > .field:first-child { margin-top: 0; }

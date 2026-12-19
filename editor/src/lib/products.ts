@@ -1,6 +1,7 @@
 // A product as the form holds it, and the way to and from its file.
 import { z } from 'zod';
 import { PRODUCT_FIELD_ORDER, productSchema } from '$schema/content';
+import { slugOf, slugify } from './form';
 import { bodyToText, parseDoc, textToBody, unsupported, writeDoc } from './mdx';
 
 export const PRODUCTS_DIR = 'src/content/products';
@@ -54,21 +55,8 @@ export function emptyProduct(category: string): ProductForm {
   };
 }
 
-export const slugOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.mdx$/, '');
 export const pathOf = (slug: string) => `${PRODUCTS_DIR}/${slug}.mdx`;
-
-/** "Evening Calm Tea" → "evening-calm-tea". */
-export function slugify(name: string): string {
-  return name
-    .normalize('NFKD')
-    .replace(/[\u{300}-\u{36f}]/gu, '')
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/, '');
-}
+export { slugOf, slugify };
 
 export function readProduct(path: string, text: string): ProductEntry {
   const slug = slugOf(path);

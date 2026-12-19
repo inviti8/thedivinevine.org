@@ -7,10 +7,17 @@ The owner's app for managing the shop without touching files or git. The design 
 ## What works so far
 
 - Products: list, edit, add, photo, hide, feature, remove.
+- Categories: add, edit, reorder, remove (only when no product uses it).
+- Journal: write, edit, keep as a draft, remove.
+- Shipping: ways to ship, the free-shipping amount, the quantity limit.
+- Booking: consultation types, weekly hours, how meetings are held, timing rules.
 - Publishing: every save is committed and pushed to the repository's `main`; "Undo last change".
 - A setup check (git, the GitHub tool, sign-in, repository).
 
-Not built yet: the other screens (categories, journal, shipping, booking), the guided sign-in and
+Each section is hand-built for now. Making them data-driven (a description file per content folder,
+so sections can be added without a new app) is planned as a second pass.
+
+Not built yet: the guided sign-in and
 fork creation, following the deploy after a save, site updates, and the Claude (MCP) server.
 
 ## Working on it
@@ -57,8 +64,9 @@ a virus by Windows. Neither installer is signed yet; see docs/EDITOR.md §9 for 
 ## Layout
 
 ```
-src/lib/         form logic, no window needed: mdx.ts (files), products.ts (form ↔ file, checks),
-                 wording.ts (claims check), photo.ts (resize), api.ts (calls into Rust)
+src/lib/         form logic, no window needed: mdx.ts (files); products.ts, categories.ts, journal.ts
+                 and settings.ts (form ↔ file, checks); wording.ts (claims check); photo.ts (resize);
+                 api.ts (calls into Rust)
 src/*.svelte     the screens
 src-tauri/src/   git.rs (everything done to the repository), lib.rs (the commands the screens call)
 ../src/schema/   the content rules, shared with the site

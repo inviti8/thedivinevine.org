@@ -13,8 +13,9 @@
     /** Publishes; resolves when it is done, rejects with the reason when it failed. */
     onsave: (changes: Change[], message: string) => Promise<void>;
     onclose: () => void;
+    ondirty?: (dirty: boolean) => void;
   }
-  let { initial, products, categories, onsave, onclose }: Props = $props();
+  let { initial, products, categories, onsave, onclose, ondirty }: Props = $props();
 
   // The form works on its own copy; `start` is what it was opened with.
   const start = untrack(() => $state.snapshot(initial)) as ProductForm;
@@ -35,6 +36,8 @@
   const dirty = $derived(photo !== null || JSON.stringify(form) !== JSON.stringify(start));
   const address = $derived(form.isNew ? slugify(form.name) : form.slug);
   const claims = $derived(claimWords(form.name, form.usage, form.description, form.tags.join(' ')));
+
+  $effect(() => ondirty?.(dirty));
 
   // Once she has tried to save, problems update as she fixes them.
   $effect(() => {

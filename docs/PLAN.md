@@ -104,7 +104,8 @@ manage content through forms. Build order is in EDITOR.md §11.
 - [x] Git core: download, sync, save, undo; tested against a local repository
 - [x] Products screen: list, edit, add, photo, hide, feature, remove; verified on Windows in test mode
 - [ ] Run the build workflow (`.github/workflows/editor.yml`) and try the Mac build on a Mac
-- [ ] Remaining screens: categories, journal, shipping, booking
+- [x] Remaining screens: categories, journal, shipping, booking; verified on Windows in test mode
+- [ ] Second pass: sections described by a file per content folder instead of hand-built screens
 - [ ] First run (guided sign-in, fork), following the deploy after a save, site updates
 - [ ] MCP server tiers 1–3; signing; handoff
 
