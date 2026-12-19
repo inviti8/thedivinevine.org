@@ -16,12 +16,152 @@ Commands use the Fly command-line tool (`fly`) and need a signed-in Fly account 
 | Payments | Stripe |
 | Email, in and out | Forward Email |
 
+## House rules
+
+These hold for every change to the shop, whoever makes it.
+
+- **No disease claims.** Product and journal text must not say or imply that a product diagnoses, treats,
+  cures, prevents or heals a disease or condition. Say what a blend is traditionally used for and how it
+  is taken, not what it fixes. The editor app warns on words such as "cures", "treats", "prevents",
+  "heals", "antibiotic", "anti-inflammatory" and "disease". The warning does not block saving, so it is
+  on the writer to reword.
+- **Every product lists its cautions**: pregnancy and nursing, interactions with medication, allergens.
+  The field is required; a product without it does not publish.
+- **Consultations are educational, not medical advice.** Don't word a consultation type, a reply or a
+  reminder as if it were.
+- **The disclaimer stays.** The line beginning "These statements have not been evaluated by the Food and
+  Drug Administration" is on every page and is not to be removed or reworded.
+- **Say what will change before publishing.** A publish goes live within minutes and customers see it.
+  Read the change back to the owner first; for prices, read back the number.
+- **Never put a secret in a chat, a file in the repository, or an email.** Secrets live in Fly's settings
+  (and in GitHub's, for the deploy token) and are only ever referred to by name.
+- **Refunds are made by the owner in Stripe.** Nothing on the site refunds anyone.
+
+## When something is wrong
+
+Each entry lists what to check, in order. Start with the health check below; it rules out the most.
+Entries marked *(not rehearsed)* were written from how the site is built and have not been tried
+against a real failure.
+
+### The site is down
+
+1. Open `/api/health`. An answer with `"ok": true` means the server is up and the problem is with one
+   page or one feature; go to the entry for that feature.
+2. No answer: `fly status`. One machine should be listed as `started` with its check `passing`.
+   - `stopped`: `fly machine start`, or `fly apps restart thedivinevine`.
+   - `started` but the check is failing: `fly logs`. A line beginning `ConfigError` means a setting is
+     wrong or missing (for example `SIGNING_SECRET` shorter than 32 characters); fix it with
+     `fly secrets set` and the server restarts by itself.
+3. Did it stop working right after a publish? The server may be failing to start on the new version.
+   `fly releases` lists versions; going back to the previous one is `fly deploy --image <the previous
+   release's image>`. *(not rehearsed)*
+4. If Fly itself is having trouble, `fly status` or the commands above will fail or hang. Check
+   Fly's status page and wait; nothing on our side fixes that.
+
+The database is on the machine's volume and survives restarts and deploys. Do not destroy the machine
+or the volume to "start fresh".
+
+### A publish failed
+
+A publish is a push to the repository; GitHub then runs "Check and deploy". The site keeps showing the
+previous version until that succeeds.
+
+1. In the editor app, "Check setup" shows the last publish and which step stopped. Or on GitHub: the
+   repository's Actions tab, the most recent "Check and deploy" run.
+2. The **check** job failed:
+   - at `npm run check` or `npm run build`, naming a file under `src/content` or `src/data`: a piece of
+     content breaks a rule (a missing required field, a category that doesn't exist, a price that isn't a
+     number). Fix it in the app and publish again, or use "Undo last change".
+   - at `npm test`: a code problem, not a content one. It needs the developer or Claude Code.
+3. The **deploy** job was skipped: publishing to Fly is switched off for this repository. The variable
+   `FLY_DEPLOY` must be `true` (repository Settings, then Secrets and variables, then Actions, then
+   Variables).
+4. The **deploy** job failed: usually the secret `FLY_API_TOKEN` is missing or has expired. A new one
+   comes from `fly tokens create deploy` and is saved under the same name in the repository's secrets.
+   *(not rehearsed)*
+5. No run appears at all: Actions may be switched off for the repository. On a fork, the Actions tab
+   shows a button to switch them on.
+
+### Checkout fails
+
+1. Where does it fail?
+   - **Before Stripe's payment page opens**: the site could not create the payment.
+     - The message is "Checkout is temporarily unavailable": `STRIPE_SECRET_KEY` is not set. Check
+       `fly secrets list`.
+     - Otherwise `fly logs` shows `creating Checkout Session failed` with Stripe's reason, most often a
+       key that was replaced or is for the wrong mode (a test key takes no real cards).
+   - **On Stripe's page**: the card was declined or Stripe has a problem. Nothing on the site is wrong.
+     The customer can try another card.
+   - **After paying, the order never shows as paid**: see the next entry.
+2. A product says it is unavailable when it shouldn't be: it is marked out of stock, or its price was
+   changed while it was in someone's basket. The site always charges the price in the shop's files, never
+   the one the browser sends.
+3. One customer only: ask them to reload and try again; a basket saved before a product was renamed or
+   removed can hold an item that no longer exists.
+
+### An order was paid but no email arrived
+
+The site learns of a payment from Stripe calling `/api/webhook`. The emails are sent when that call arrives.
+
+1. Find the payment in the Stripe dashboard. If it isn't there, the customer wasn't charged.
+2. In Stripe: Developers, then Webhooks, then the site's endpoint. Look at the delivery for that payment.
+   - **Failed with 400**: `fly logs` shows `[webhook] signature verification failed`. The secret
+     `STRIPE_WEBHOOK_SECRET` on Fly doesn't match this endpoint's signing secret in Stripe. Set it again
+     from the Stripe page, then press "Resend" on the delivery.
+   - **Failed with 500 or no response**: the site was down or hit an error. Stripe retries on its own for
+     up to three days (less in a sandbox); "Resend" does it now. Handling a delivery twice is safe.
+   - **Succeeded**: the order was recorded and the problem is the email. `fly logs` shows
+     `[order …] paid, but sending emails failed` with the reason. Go to "Emails bounce or don't arrive".
+3. There is no button to send an order's emails again. Until there is, the owner writes to the customer
+   herself; the order's contents are on the payment in Stripe.
+4. `OWNER_EMAIL is not set; no owner notification sent` in the logs means exactly that: set it with
+   `fly secrets set OWNER_EMAIL=…`.
+
+### Emails bounce or don't arrive
+
+All mail is sent through Forward Email, from the address in `EMAIL_FROM`.
+
+1. `fly logs` around the time. A failed send prints Forward Email's reason. Common ones:
+   - **authentication failed**: `FORWARD_EMAIL_PASSWORD` is wrong or was regenerated. It is the generated
+     password of the sending mailbox, not the Forward Email account password.
+   - **sender not allowed**: `EMAIL_FROM` must be an address on the shop's own domain that exists in
+     Forward Email.
+   - **limit reached**: Forward Email's daily sending limit. It resets the next day. *(not rehearsed)*
+2. No error in the logs, but the customer has nothing: ask them to look in spam. If mail lands in spam for
+   many people, the domain's mail records (SPF, DKIM, DMARC) need checking in Forward Email's domain page,
+   which lists each record as passing or not.
+3. A newsletter sign-up that never gets its confirmation: same checks. People who don't confirm are not
+   on the list, by design.
+4. Mail **to** the shop not arriving is a different thing: it is Forward Email's forwarding, set up in its
+   dashboard, and nothing to do with the server.
+
+### The booking calendar is wrong
+
+See also "Booking" below for how times are worked out.
+
+- **No times are offered at all.** In order: the shop's weekly hours are empty (Booking screen in the app; there is one set of hours for
+  every kind of session), or the session is longer than any open stretch, so it never fits; the days are inside the minimum notice or beyond the booking horizon; the owner's
+  calendar has all-day events on them; a setting is missing (`SIGNING_SECRET`; for paid sessions `STRIPE_SECRET_KEY`;
+  for free ones `OWNER_EMAIL`), in which case times do show but asking for one answers "temporarily unavailable".
+- **A time is offered when the owner is busy.** `/api/health` shows `calendar`. `not set`: no calendar
+  is connected, so only the weekly hours and existing bookings count. `failing`: the calendar can't be
+  read (see "Booking"). `ok`: the event isn't in the calendar the site reads, is marked "free" rather
+  than "busy", or was added less than five minutes ago.
+- **Times are an hour off.** Times are shown in the visitor's own time zone, named under the calendar. The
+  owner's hours are in the shop's time zone, the `timezone` value in `src/data/booking.json`; the app keeps
+  that value as it is and does not show it. Check both before anything else.
+- **A time shows as taken but nobody booked it.** Someone started paying and hasn't finished: the time is
+  held for 30 minutes and then released by itself. A request the owner hasn't answered also holds its time.
+- **Someone paid but has no booking.** They paid after their hold ran out and another person had taken the
+  time. Both the client and the owner get an email saying so; the owner refunds in Stripe or agrees
+  another time by hand.
+
 ## Checking the site
 
 Open `https://<site address>/api/health`. A healthy site answers:
 
 ```json
-{ "ok": true, "migrations": 2, "lastBackup": "2026-12-19" }
+{ "ok": true, "migrations": 3, "lastBackup": "2026-12-19", "calendar": "ok" }
 ```
 
 - No answer, or an error page: the server is down. See `fly status` and `fly logs`.
