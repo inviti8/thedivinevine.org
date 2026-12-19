@@ -56,14 +56,15 @@ Nothing is deployed yet, so this is a code change, not a migration of live data.
 - [x] Settings from `process.env`; local secrets move from `.dev.vars` to `.env`; update `src/lib/env.ts`
 - [x] Rate limits read `Fly-Client-IP`
 - [x] `Dockerfile` and `fly.toml` (one always-on machine, 512 MB, 1 GB volume at `/data`, health check on
-  `/api/health`) — written, **not yet built or deployed** (Docker wasn't running; no Fly account yet)
+  `/api/health`); first deployed 2026-12-19 as a trial at `thedivinevine.fly.dev` (region `sjc`)
 - [x] GitHub Actions workflow: check, test, build, then `fly deploy` on push to `main` where `FLY_DEPLOY`
   is `true` — written, not yet run
 - [ ] Database backups off the machine (DESIGN.md open point)
 - [x] Update README, RUNBOOK and `.env.example`
 - [x] All tests pass; checkout creates a Stripe session against the built Node server locally
 - [ ] A full paid test purchase against the Node server (needs `stripe listen` running)
-- [ ] Build the Docker image once and run it locally
+- [x] Docker image builds and runs (on Fly: health check passing, pages served, volume attached)
+- [ ] Set the secrets on Fly (`fly secrets set`); checkout and the forms answer "unavailable" until then
 
 ## D. Booking (DESIGN.md §7)
 

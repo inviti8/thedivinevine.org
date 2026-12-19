@@ -1,33 +1,39 @@
-# Fly.io app for the site (docs/DESIGN.md §2 "Hosting"). One always-on machine:
-# the SQLite database lives on its volume, so there can only be one.
-# Before the first deploy: `fly apps create`, `fly volumes create data --size 1`,
-# and set the app name below to the one created.
-app = "thedivinevine"
-primary_region = "lax"
+# fly.toml app configuration file generated for thedivinevine on 2026-12-19T00:30:57-08:00
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+# One always-on machine: the SQLite database lives on its volume, so there can only be one
+# (docs/DESIGN.md §2 "Hosting").
 
+app = 'thedivinevine'
+primary_region = 'sjc'
+
+[build]
 [env]
-  DATABASE_PATH = "/data/thedivinevine.db"
-  PUBLIC_SITE_URL = "https://thedivinevine.org"
+  DATABASE_PATH = '/data/thedivinevine.db'
+  PUBLIC_SITE_URL = 'https://thedivinevine.org'
 
-[mounts]
-  source = "data"
-  destination = "/data"
+[[mounts]]
+  source = 'data'
+  destination = '/data'
 
 [http_service]
+  # Must match PORT in the Dockerfile (the server listens on 8080).
   internal_port = 8080
   force_https = true
   # Never stop: Stripe's webhooks and the booking timers need the server running.
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
   [[http_service.checks]]
-    method = "GET"
-    path = "/api/health"
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "15s"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '15s'
+    method = 'GET'
+    path = '/api/health'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'
+  cpus = 1
