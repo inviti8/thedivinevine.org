@@ -1,0 +1,68 @@
+---
+import Base from '~/layouts/Base.astro';
+---
+
+<Base title="Booking confirmed" noindex>
+  <section class="mx-auto max-w-2xl px-4 py-24 text-center sm:px-6">
+    <p class="eyebrow" id="bk-eyebrow">Booking</p>
+    <h1 class="mt-2" id="bk-heading">Thank you!</h1>
+    <hr class="rule" />
+    <p class="text-lg text-parchment-dim italic" id="bk-message">
+      A confirmation with a calendar invitation is on its way to your inbox.
+    </p>
+    <p class="mt-6 text-xl" id="bk-when" hidden></p>
+    <a href="/" class="btn mt-8">Back to the home page</a>
+  </section>
+</Base>
+
+<script>
+  import { detectZone, whenLabel } from '~/lib/booking-ui';
+
+  function setText(id: string, text: string) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  async function showBooking() {
+    if (!location.pathname.startsWith('/booking/confirmed')) return;
+    const sessionId = new URLSearchParams(location.search).get('session_id');
+    if (!sessionId) return;
+
+    let booking: { status: 'confirmed' | 'processing' | 'unpaid' | 'problem'; typeName: string; start: string; email: string };
+    try {
+      const res = await fetch(`/api/booking/status?session_id=${encodeURIComponent(sessionId)}`);
+      if (!res.ok) return; // keep the generic message
+      booking = await res.json();
+    } catch {
+      return;
+    }
+
+    if (booking.status === 'unpaid') {
+      setText('bk-eyebrow', 'Payment not received');
+      setText('bk-heading', 'Your booking is not complete');
+      setText('bk-message', 'We didn’t receive payment, so nothing was charged and the time has not been booked.');
+      return;
+    }
+    if (booking.status === 'problem') {
+      setText('bk-eyebrow', 'We need to find you a new time');
+      setText('bk-heading', 'Thank you — one more step');
+      setText('bk-message', 'Your payment arrived, but the time you chose was no longer free. We’ll email you shortly to arrange another time or refund you in full.');
+      return;
+    }
+
+    const when = document.getElementById('bk-when');
+    if (when) {
+      when.textContent = `${booking.typeName} · ${whenLabel(detectZone('America/Los_Angeles'), booking.start)}`;
+      when.hidden = false;
+    }
+    setText('bk-eyebrow', booking.status === 'confirmed' ? 'Booking confirmed' : 'Payment processing');
+    setText(
+      'bk-message',
+      booking.status === 'confirmed'
+        ? `A confirmation with a calendar invitation is on its way to ${booking.email}.`
+        : 'Your payment is still processing. We’ll email your confirmation as soon as it clears.'
+    );
+  }
+
+  document.addEventListener('astro:page-load', showBooking);
+</script>

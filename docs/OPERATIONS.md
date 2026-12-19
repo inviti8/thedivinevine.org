@@ -84,3 +84,39 @@ Do this only when the database is lost or damaged. It replaces everything stored
 
 **Not yet rehearsed**: these restore steps have not been run against the live server. Rehearse them
 once before launch (EDITOR.md §11, handoff).
+
+## Booking
+
+### How it works
+
+- Open times are worked out on each request from `src/data/booking.json` (weekly hours, notice, how far
+  ahead), the bookings in the database, and the owner's "Unavailable" calendar.
+- **The owner's calendar** is a published iCloud calendar whose link is the secret `OWNER_ICS_URL`
+  (several links, separated by commas, are allowed). The server reads it at most every 5 minutes. Any event
+  in it blocks that time; an all-day event blocks the day.
+- A paid booking holds its time for 30 minutes while the client is on Stripe's page. A request holds its
+  time until the owner answers, or until the time passes.
+- A job inside the server runs every 10 minutes: it lets go of unpaid holds and sends the reminder a day
+  before each session.
+- Everything the owner does with a booking happens from the emails she gets: each has a button to that
+  booking's page.
+
+### Checking it
+
+`/api/health` includes `"calendar"`:
+
+| Value | Meaning |
+|---|---|
+| `not set` | `OWNER_ICS_URL` has no value. Only the weekly hours and existing bookings limit what is offered. |
+| `ok` | The calendar was read the last time it was needed. |
+| `failing` | The last attempt to read it failed. The server keeps using its last good copy for up to 24 hours; after that the calendar's events stop blocking times until it can be read again. Look for `[booking] the owner calendar feed could not be read` in `fly logs`. The usual cause is that the calendar was un-shared or its link changed: share it again and set the new link with `fly secrets set OWNER_ICS_URL=…`. |
+
+### Things that need a person
+
+- **Refunds.** Cancelling a paid session does not refund it. The owner's cancellation email links to the
+  payment in Stripe.
+- **"Action needed: paid booking … has no time slot".** Someone paid after their 30-minute hold ran out and
+  the time had been taken. They have no booking. Arrange a new time by email or refund them.
+- **Blocking a day without the calendar.** Add a row to the `blocked_dates` table (date as `YYYY-MM-DD`
+  in the booking time zone). There is no screen for this yet.
+

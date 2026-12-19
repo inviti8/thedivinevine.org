@@ -113,7 +113,7 @@ describe('POST /api/webhook', () => {
     const { DB, locals } = setup();
     await orderAwaitingPayment(DB);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const res = await deliver(locals, 'checkout.session.completed', session({ metadata: { kind: 'booking', booking_id: 'bk_1' } }));
+    const res = await deliver(locals, 'checkout.session.completed', session({ metadata: { kind: 'gift-card', gift_id: 'g_1' } }));
     expect(res.status).toBe(200);
     expect(warn).toHaveBeenCalled();
     expect((await getOrderBySession(DB, 'cs_test_abc'))?.status).toBe('awaiting_payment');

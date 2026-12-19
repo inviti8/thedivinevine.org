@@ -89,6 +89,9 @@ function serverEnv(): RuntimeEnv {
   return { ...process.env, DB: serverDb() };
 }
 
+/** The server's settings outside a request, for background jobs. */
+export const serverSettings = (): ServerEnv => parseEnv(serverEnv(), { dev: import.meta.env.DEV });
+
 /** Tests pass their own settings in `locals.runtime.env`; the server leaves it unset. */
 export function getEnv(locals: App.Locals): ServerEnv {
   return parseEnv(locals.runtime?.env ?? serverEnv(), { dev: import.meta.env.DEV });

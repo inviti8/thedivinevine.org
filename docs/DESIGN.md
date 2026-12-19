@@ -317,14 +317,18 @@ A later option is CalDAV write-back with an Apple app-specific password, so book
 ### Flow
 
 1. **Browse**: the client picks a type, and `/booking` loads open days and slots for the visible month.
-2. **Hold**: the client picks a slot and fills in intake. `POST /api/booking/hold` inserts a `held` row that expires in 15 minutes.
+2. **Hold**: the client picks a slot and fills in intake. `POST /api/booking/hold` saves the booking: `held` for a paid type, `pending` for a request. A hold lasts as long as its Checkout page can be paid (30 minutes, Stripe's minimum; `holdMinutes` can lengthen it but not shorten it).
 3. **Confirm**, depending on the type's `mode`:
    - **`paid`**: Stripe Checkout (same helper as the shop, `metadata.kind='booking'`, `metadata.booking_id`). The webhook moves the booking `held → confirmed` atomically.
-   - **`request`**: status becomes `pending`, and the owner gets an email with signed **Confirm / Decline** links.
+   - **`request`**: the owner gets an email with a signed link to the booking's page, where **Confirm** and **Decline** are buttons. (Links in an email only open a page. Mail scanners follow links, so a link must never change anything by itself.)
 4. **Notify**:
-   - the client gets a confirmation email with an `.ics` attachment and signed **Cancel / Reschedule** links;
+   - the client gets a confirmation email with an `.ics` attachment and a signed link to the booking's page, where they can change the time or cancel until the notice period (`minNoticeHours`) before the session;
    - the owner gets a copy with an `.ics` too.
 5. **Remind**: the scheduled job emails the client 24 hours before and expires stale holds.
+
+**Refunds are manual.** Cancelling a paid session emails the owner a link to the payment in Stripe; nothing is refunded automatically.
+
+**A payment that arrives too late.** If someone pays after their hold has run out and the time has gone to another client, the payment is recorded, the booking is not confirmed, and both the owner and the client are emailed so a new time or a refund can be arranged.
 
 ### Availability computation (server)
 
@@ -360,14 +364,15 @@ blocked_dates(date, reason)  -- optional manual override on top of the ICS feed
 |---|---|
 | `GET /api/booking/availability?type=&month=` | Open days and slots |
 | `POST /api/booking/hold` | Create a hold, return a Checkout URL or a pending state |
-| `GET /api/booking/action?t=<signed token>` | Owner confirm or decline; client cancel. Tokens are HMAC-signed with an expiry (heavymeta's itsdangerous pattern, ported to WebCrypto). |
-| `GET /booking/manage?t=` | Client page to cancel or reschedule |
+| `GET /api/booking/status?session_id=` | The booking a Checkout page paid for, for `/booking/confirmed`; completes it if the webhook is late |
+| `GET` / `POST /api/booking/manage` | The booking behind a signed link, and its actions: owner confirm, decline or cancel; client move or cancel. Tokens are HMAC-signed (heavymeta's itsdangerous pattern, ported to WebCrypto) and carry which side they belong to. |
+| `/booking/manage?t=` | The page those links open, for both sides |
 
 ### Libraries
 
 - `ical.js` (Mozilla, MPL-2.0) parses the owner's ICS feed, including recurrence rules.
-- `ics` generates invite attachments.
-- `date-fns` + `@date-fns/tz` handle date and timezone math.
+- Invite attachments are written by hand (`src/lib/invite.ts`): one event is a dozen lines.
+- Date and time-zone math uses the platform's own `Intl` zone data (`src/lib/tz.ts`), so there is no date library to keep current.
 - **UI**: a custom Svelte month grid plus a slot list, fully on-brand.
 
 ### Cron

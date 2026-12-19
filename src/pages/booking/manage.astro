@@ -1,0 +1,13 @@
+---
+import BookingManage from '~/components/BookingManage.svelte';
+import Base from '~/layouts/Base.astro';
+---
+
+<Base title="Your booking" noindex>
+  <section class="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6">
+    <p class="eyebrow">Booking</p>
+    <h1 class="mt-2">Your booking</h1>
+    <hr class="rule" />
+    <BookingManage client:only="svelte" contactEmail="bookings@thedivinevine.org" />
+  </section>
+</Base>

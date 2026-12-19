@@ -154,4 +154,50 @@ a:hover { color: var(--color-gilt-bright); }
 }
 
 .field::placeholder { color: var(--color-parchment-dim); opacity: 0.6; }
+
+/* Booking calendar (SlotPicker.svelte): month arrows, day cells, time buttons, zone menu. */
+.cal-nav {
+  padding: 0.25rem 0.75rem;
+  font-size: 1.25rem;
+  color: var(--color-gilt);
+  cursor: pointer;
+}
+.cal-nav:disabled { opacity: 0.25; cursor: default; }
+
+.cal-day,
+.cal-time {
+  border: 1px solid color-mix(in srgb, var(--color-gilt) 55%, transparent);
+  color: var(--color-parchment);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.cal-day { aspect-ratio: 1; font-size: 0.9rem; }
+.cal-time { padding: 0.5rem 0.25rem; font-size: 0.85rem; }
+.cal-day:hover:not(:disabled),
+.cal-time:hover {
+  background: var(--color-plum);
+  color: var(--color-gilt-bright);
+}
+.cal-day:disabled {
+  border-color: transparent;
+  color: var(--color-parchment-dim);
+  opacity: 0.35;
+  cursor: default;
+}
+.cal-day.is-chosen,
+.cal-time.is-chosen,
+.cal-day.is-chosen:hover:not(:disabled),
+.cal-time.is-chosen:hover {
+  background: var(--color-gilt);
+  border-color: var(--color-gilt);
+  color: var(--color-night);
+}
+.cal-zone {
+  margin-left: 0.25rem;
+  max-width: 14rem;
+  background: var(--color-night);
+  color: var(--color-parchment);
+  border: 1px solid color-mix(in srgb, var(--color-gilt) 60%, transparent);
+  padding: 0.2rem 0.4rem;
+}
 }

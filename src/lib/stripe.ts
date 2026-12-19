@@ -1,4 +1,4 @@
-// Stripe Checkout for the shop (and, later, paid bookings). Ported from
+// Stripe Checkout for the shop and for paid bookings. Ported from
 // pernicious-remedies and hardened with heavymeta's patterns (DESIGN.md §6).
 import Stripe from 'stripe';
 import type { ServerEnv } from './env';
@@ -71,6 +71,41 @@ export function createOrderCheckout(
     },
     // A retried request must not create a second session for the same order.
     { idempotencyKey: `checkout-${order.id}` }
+  );
+}
+
+/** A Checkout page for one paid consultation. `expiresAt` is in seconds since the epoch (Stripe's minimum is 30 minutes ahead). */
+export function createBookingCheckout(
+  env: ServerEnv,
+  b: { id: string; email: string; title: string; description: string; amountCents: number; expiresAt: number }
+): Promise<Stripe.Checkout.Session> {
+  const metadata = { kind: 'booking', booking_id: b.id };
+  return getStripe(env).checkout.sessions.create(
+    {
+      mode: 'payment',
+      ui_mode: 'hosted_page',
+      integration_identifier: 'hosted_web_0001',
+      origin_context: 'web',
+      submit_type: 'book',
+      phone_number_collection: { enabled: false },
+      automatic_tax: { enabled: false },
+      client_reference_id: b.id,
+      metadata,
+      payment_intent_data: { metadata },
+      customer_email: b.email,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: { currency: 'usd', unit_amount: b.amountCents, product_data: { name: b.title, description: b.description } },
+        },
+      ],
+      billing_address_collection: 'auto',
+      allow_promotion_codes: false,
+      expires_at: b.expiresAt,
+      success_url: `${env.siteUrl}/booking/confirmed?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${env.siteUrl}/booking`,
+    },
+    { idempotencyKey: `booking-${b.id}` }
   );
 }
 

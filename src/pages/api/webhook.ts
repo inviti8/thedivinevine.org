@@ -4,6 +4,7 @@
 // checkout.session.expired.
 import type { APIRoute } from 'astro';
 import type Stripe from 'stripe';
+import { abandonCheckout, completeBooking } from '~/lib/booking';
 import { getEnv, type ServerEnv } from '~/lib/env';
 import { markOrderExpired } from '~/lib/orders';
 import { completeOrder, getStripe } from '~/lib/stripe';
@@ -12,8 +13,20 @@ export const prerender = false;
 
 async function handleSession(env: ServerEnv, type: string, session: Stripe.Checkout.Session) {
   const kind = session.metadata?.kind;
+  if (kind === 'booking') {
+    switch (type) {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
+        await completeBooking(env, session);
+        break;
+      case 'checkout.session.async_payment_failed':
+      case 'checkout.session.expired':
+        await abandonCheckout(env, session);
+        break;
+    }
+    return;
+  }
   if (kind !== 'order') {
-    // 'booking' sessions arrive with milestone D.
     console.warn(`[webhook] ${type} for unhandled kind ${JSON.stringify(kind)} (${session.id})`);
     return;
   }

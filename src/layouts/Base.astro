@@ -9,12 +9,15 @@ interface Props {
   title: string;
   description?: string;
   ogImage?: string;
+  /** Pages reached by a private link (a booking, a receipt) stay out of search engines. */
+  noindex?: boolean;
 }
 
 const {
   title,
   description = 'The Divine Vine — small-batch herbal teas, tinctures and salves, plus one-on-one herbal consultations.',
   ogImage = '/og/default.jpg',
+  noindex = false,
 } = Astro.props;
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
@@ -28,6 +31,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
     <title>{title} · The Divine Vine</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#0d0a10" />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonicalURL} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="sitemap" href="/sitemap-index.xml" />

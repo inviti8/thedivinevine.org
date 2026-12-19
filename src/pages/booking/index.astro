@@ -1,6 +1,17 @@
 ---
+import BookingWidget from '~/components/BookingWidget.svelte';
 import Base from '~/layouts/Base.astro';
 import { booking, formatUsd } from '~/lib/site-config';
+
+// Only what the page shows: the rest of the settings stay on the server.
+const types = booking.types.map((t) => ({
+  slug: t.slug,
+  name: t.name,
+  mode: t.mode,
+  durationMin: t.durationMin,
+  price: t.mode === 'paid' ? formatUsd(t.priceUsd) : 'Free',
+  description: t.description,
+}));
 ---
 
 <Base title="Booking" description="Book a one-on-one herbal consultation or a free introductory consult.">
@@ -8,33 +19,9 @@ import { booking, formatUsd } from '~/lib/site-config';
     <p class="eyebrow">Consultations</p>
     <h1 class="mt-2">Booking</h1>
     <p class="mx-auto mt-4 max-w-2xl text-parchment-dim italic">
-      Sessions are one-on-one and held by video. All times are shown in your local timezone.
+      Sessions are one-on-one. Choose the kind of session, then a time that suits you; times are shown in your own time zone.
     </p>
   </section>
 
-  <section class="mx-auto grid max-w-4xl grid-cols-1 gap-8 px-4 pb-16 sm:px-6 md:grid-cols-2">
-    {booking.types.map((t) => (
-      <article class="parchment flex flex-col">
-        <p class="eyebrow">{t.durationMin} minutes</p>
-        <h2 class="mt-2">{t.name}</h2>
-        <p class="price mt-2">{t.mode === 'paid' ? formatUsd(t.priceUsd) : 'Free'}</p>
-        <p class="mt-4 flex-1">{t.description}</p>
-        <p class="mt-4 text-sm italic">
-          {t.mode === 'paid' ? 'Reserved and paid online.' : 'Requests are confirmed by email.'}
-        </p>
-      </article>
-    ))}
-  </section>
-
-  <!-- Calendar + slot picker island mounts here in phase 4 (DESIGN.md §7). -->
-  <section class="mx-auto max-w-2xl px-4 pb-24 text-center sm:px-6">
-    <hr class="rule" />
-    <p class="text-parchment-dim">
-      Online scheduling is opening soon. In the meantime, email
-      <a href="mailto:bookings@thedivinevine.org">bookings@thedivinevine.org</a> to arrange a session.
-    </p>
-    <p class="mt-6 text-xs text-parchment-dim italic">
-      Consultations are educational and are not a substitute for medical advice, diagnosis or treatment.
-    </p>
-  </section>
+  <BookingWidget client:load {types} contactEmail="bookings@thedivinevine.org" />
 </Base>

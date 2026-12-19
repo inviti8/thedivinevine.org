@@ -44,7 +44,8 @@ Last updated: 2026-10-30.
 - [x] `POST /api/contact` → owner email with reply-to = sender; form on `/contact`
 - [x] Newsletter: subscribe (double opt-in email), confirm and unsubscribe via signed links, owner alert;
   landing-page form as a Svelte island; `/newsletter/confirmed`, `/unsubscribed`, `/expired` pages
-- [ ] **Needs Forward Email approval and a `SIGNING_SECRET`:** one real contact message and one real signup
+- [x] Real email on the deployed site (2026-12-19, after Forward Email approved outbound): contact message,
+  newsletter signup, and both order emails for a paid test order all arrived
 
 ## H. Move hosting to Fly.io (DESIGN.md §2 "Hosting") — do before D
 
@@ -71,14 +72,22 @@ Nothing is deployed yet, so this is a code change, not a migration of live data.
 
 ## D. Booking (DESIGN.md §7)
 
-- [ ] Availability engine (weekly hours − bookings − ICS busy − blocked dates − notice/horizon ± buffer),
-  with thorough unit tests across DST changes
-- [ ] ICS feed fetch + cache (`ical.js`, recurrence)
-- [ ] `GET /api/booking/availability`, `POST /api/booking/hold` (15-min hold, slot-taken handling)
-- [ ] Paid flow via Checkout (`kind='booking'`); request flow with owner Confirm/Decline links
-- [ ] Emails with `.ics` invites; `/booking/confirmed`, `/booking/manage` (cancel/reschedule)
-- [ ] Svelte month grid + slot list + intake form
-- [ ] Scheduled job inside the server: expire holds, 24 h reminders
+- [x] Availability engine (weekly hours − bookings − calendar busy times − blocked dates − notice/horizon ± gap),
+  with unit tests across clock changes (`src/lib/availability.ts`, `tz.ts`)
+- [x] Owner calendar feed: fetch, cache, repeating events (`ical.js`, `src/lib/calendar-feed.ts`)
+- [x] `GET /api/booking/availability`, `POST /api/booking/hold` (slot-taken handling; a paid hold lasts as long
+  as its Checkout page, 30 minutes)
+- [x] Paid flow via Checkout (`kind='booking'`); request flow where the owner confirms or declines
+- [x] Emails with calendar invites; `/booking/confirmed`, `/booking/requested`, `/booking/manage` (change the
+  time, cancel, and the owner's confirm/decline)
+- [x] Svelte month grid + time list + intake form, shown in the visitor's time zone
+- [x] Background job in the server: expire unpaid holds, 24-hour reminders
+- [x] Tests: the whole flow through the API routes (`src/test/booking.test.ts`); tried in a browser against the
+  built server (request → confirm → move → cancel), emails logged not sent
+- [ ] Deploy, then on the live site: one paid test booking and one free request with real emails; open the
+  invite on the owner's iPhone
+- [ ] `OWNER_ICS_URL` set on Fly once the owner has made her "Unavailable" calendar (until then nothing but
+  the weekly hours and existing bookings limits what is offered)
 
 ## E. Art layer (DESIGN.md §5)
 
