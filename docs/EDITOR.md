@@ -2,7 +2,8 @@
 
 Status: **Draft v2** (2026-12-18). Agreed in discussion; items marked **[OPEN]** still need a decision.
 
-A small Mac app that lets the owner manage the shop's content without seeing files, markdown or git.
+A small desktop app that lets the owner manage the shop's content without seeing files, markdown or git.
+It is built for the Mac (her computer) and for Windows (where it is developed and tested).
 She fills in forms; the app writes the files, commits them and pushes to her GitHub fork; the site
 rebuilds. No part of it runs on the public site.
 
@@ -193,8 +194,13 @@ at the end.
 
 ## 9. Building and installing
 
-- **Build**: a Mac app can't be built on the developer's Windows machine. A GitHub Actions workflow
-  on the upstream repo builds it on a Mac runner and attaches it to a release.
+- **Build**: the Windows app is built and tested on the developer's machine. A Mac app can't be
+  built on Windows, so a GitHub Actions workflow (`.github/workflows/editor.yml`) builds both: a
+  `.dmg` on a Mac runner and an `.msi` on a Windows runner, attached to the run.
+- **Windows installer is MSI**, not the NSIS `.exe`: unsigned NSIS installers built on GitHub are
+  flagged as a virus by Windows (seen in the Inkternity and Keyternity repos).
+- **Test mode**: with `VINE_EDITOR_REPO` set to a git address or folder, the app publishes there
+  instead of to GitHub, so it can be exercised without touching the shop (`editor/README.md`).
 - **Unsigned install** (first versions): macOS blocks the first launch. The walkthrough is: open the
   app once and dismiss the warning, then System Settings → Privacy & Security → "Open Anyway", and
   confirm with her password. This is needed once per version installed.
@@ -219,12 +225,13 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
 
 ## 11. Build order
 
-1. **Shared schemas**: move them to `src/schema/`; the site keeps passing its checks.
-2. **Core**: git/gh runner with `check`, clone, sync, save, undo; tested against a local repository.
-3. **Products screen**: list, edit, add, photos. The first version she can use.
+1. **Shared schemas**: move them to `src/schema/`; the site keeps passing its checks. ✅ 2026-12-19
+2. **Core**: git/gh runner with `check`, clone, sync, save, undo; tested against a local repository. ✅ 2026-12-19
+3. **Products screen**: list, edit, add, photos. The first version she can use. ✅ 2026-12-19
+   (verified on Windows against a practice repository; not yet run on a Mac)
 4. **Remaining screens**: categories, journal, shipping, booking.
 5. **First run and updates**: sign-in flow, fork creation, site-update merge.
-6. **Build workflow** and the unsigned install walkthrough.
+6. **Build workflow** and the unsigned install walkthrough. (Workflow written 2026-12-19, not yet run.)
 7. **MCP server, tier 1** (content) and the Claude connection; the runbook's house rules.
 8. **Upkeep workflows and MCP tier 2**; the uptime check; the runbook's symptom entries.
 9. **Maintenance mode and MCP tier 3**, behind the guard rails in §8.
@@ -233,6 +240,10 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
     restores the site from a backup using only the runbook.
 
 ## 12. Open questions
+
+5. **Where the content checks run for Claude.** The form rules are TypeScript (shared with the site),
+   but the MCP server is planned as the Rust binary. Either the server asks the open app to do the
+   work, or the rules get a second home. Decide at step 7.
 
 1. What an app-limited Fly token allows (§8).
 2. Her GitHub account name, and whether the existing fork is the one to keep.

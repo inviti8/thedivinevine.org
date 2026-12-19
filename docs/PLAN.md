@@ -97,8 +97,16 @@ Nothing is deployed yet, so this is a code change, not a migration of live data.
 
 ## G. Owner editor app ([`EDITOR.md`](EDITOR.md))
 
-A Mac app (Tauri + Svelte, in `editor/`) so the owner can manage content through forms. Build order is in
-EDITOR.md §11. Not started.
+A desktop app (Tauri + Svelte, in `editor/`; Mac for the owner, Windows for development) so the owner can
+manage content through forms. Build order is in EDITOR.md §11.
+
+- [x] Shared schemas in `src/schema/` (site and editor use the same rules)
+- [x] Git core: download, sync, save, undo; tested against a local repository
+- [x] Products screen: list, edit, add, photo, hide, feature, remove; verified on Windows in test mode
+- [ ] Run the build workflow (`.github/workflows/editor.yml`) and try the Mac build on a Mac
+- [ ] Remaining screens: categories, journal, shipping, booking
+- [ ] First run (guided sign-in, fork), following the deploy after a save, site updates
+- [ ] MCP server tiers 1–3; signing; handoff
 
 ## Needed from the owner
 

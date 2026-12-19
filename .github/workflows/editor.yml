@@ -1,0 +1,55 @@
+# Builds the owner editor app (editor/) for the Mac and for Windows.
+# Run it by hand from the Actions tab, or push a tag like editor-v0.1.0.
+# The installers are attached to the run as downloads. They are not signed yet
+# (docs/EDITOR.md §9).
+name: Build the editor app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['editor-v*']
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac
+            os: macos-latest
+            # One app that runs on both Apple and Intel processors.
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            args: --target universal-apple-darwin --bundles dmg
+            installer: editor/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          - name: windows
+            os: windows-latest
+            targets: ''
+            # MSI, not the NSIS .exe: unsigned NSIS installers built on GitHub get
+            # flagged as a virus by Windows (seen in the Inkternity and Keyternity repos).
+            args: --bundles msi
+            installer: editor/src-tauri/target/release/bundle/msi/*.msi
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: editor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: editor/package-lock.json
+      - if: matrix.targets != ''
+        run: rustup target add ${{ matrix.targets }}
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: cargo test --lib
+        working-directory: editor/src-tauri
+      - run: npm run tauri build -- ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: divine-vine-editor-${{ matrix.name }}
+          path: ${{ matrix.installer }}
+          if-no-files-found: error
