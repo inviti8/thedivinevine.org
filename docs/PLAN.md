@@ -34,7 +34,7 @@ Last updated: 2026-10-30.
 - [x] `GET /api/order?session_id=` and a verified `/thank-you` summary; the cart clears only once paid
 - [x] Cart drawer shows server messages; client cart capped at `maxQuantityPerItem`
 - [x] Tests: pricing, shipping, order transitions (in-memory D1 over `node:sqlite`), webhook end to end
-- [ ] **Needs a Stripe test key:** a real test purchase via `stripe listen` (RUNBOOK §9)
+- [x] A real test purchase in the Stripe sandbox via `stripe listen` (RUNBOOK §9) — 2026-12-18
 
 ## C. Contact + newsletter (DESIGN.md §8)
 

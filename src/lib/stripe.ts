@@ -32,8 +32,13 @@ export function createOrderCheckout(
   return getStripe(env).checkout.sessions.create(
     {
       mode: 'payment',
-      // Labels these sessions in the Stripe Dashboard (bookings will use their own).
-      integration_identifier: 'divinevine-shop-qvmtrbkx',
+      // These seven values come from Stripe Checkout Studio (see STRIPE_INTEGRATION_TODO.md).
+      ui_mode: 'hosted_page',
+      integration_identifier: 'hosted_web_0001',
+      origin_context: 'web',
+      submit_type: 'auto',
+      phone_number_collection: { enabled: false },
+      automatic_tax: { enabled: false },
       client_reference_id: order.id,
       metadata,
       payment_intent_data: { metadata },
@@ -59,8 +64,8 @@ export function createOrderCheckout(
           },
         },
       })),
-      billing_address_collection: 'required',
-      allow_promotion_codes: true,
+      billing_address_collection: 'auto',
+      allow_promotion_codes: false,
       success_url: `${env.siteUrl}/thank-you?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${env.siteUrl}/shop`,
     },

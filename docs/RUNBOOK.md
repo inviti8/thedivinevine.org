@@ -163,7 +163,7 @@ Payments use Stripe in **test mode**: fake cards, no real money. The site refuse
 4. In a second terminal, forward Stripe's events to your computer and leave it running:
 
    ```bash
-   stripe listen --forward-to localhost:4321/api/webhook
+   stripe listen --events "checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired" --forward-to localhost:4321/api/webhook
    ```
 
    It prints a `whsec_…` secret. Put it in `.dev.vars` as `STRIPE_WEBHOOK_SECRET`, then restart `npm run dev`.
