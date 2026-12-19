@@ -4,7 +4,7 @@ Status: **Draft v2** (2026-09-27). Built up by back-and-forth; items marked **[O
 
 An herbal-remedy storefront with consultation booking. Three primary views — **Landing**, **Shop**, **Booking** — with a persistent custom animated art layer rendered over the pages.
 
-Guiding preference: **minimize third-party dependencies**. Own the data (D1), and reuse the providers already used elsewhere (Stripe, Cloudflare, Forward Email).
+Guiding preference: **minimize third-party dependencies**. Own the data (a SQLite database on our own server), and reuse the providers already used elsewhere (Stripe, Forward Email). Hosting is Fly.io (§2).
 
 ## 1. Reference sources
 
@@ -41,11 +41,35 @@ Mirrors pernicious-remedies:
 - **Svelte 5** islands for interactive pieces (cart drawer, booking widget, newsletter form, art layer host).
 - **Tailwind v4**, with tokens in `src/styles/global.css` `@theme`.
 - **nanostores** + `@nanostores/persistent` for the cart.
-- **Cloudflare Pages** + Workers (`nodejs_compat` for the Stripe SDK).
-- **D1** (SQLite) for orders, Stripe event dedupe, bookings and newsletter subscribers.
-- A small separate **Cron Worker** sharing D1 (§7).
+- **Fly.io**: one small always-on machine running the site as a Node server (see "Hosting" below).
+- **SQLite** file on a Fly volume for orders, Stripe event dedupe, bookings and newsletter subscribers.
+- A **scheduled job inside the server** for booking holds and reminders (§7).
 - **Three.js** for the art layer (§5).
 - **Forward Email** (HTTP API via `fetch`) for transactional email (§8).
+
+### Hosting (Fly.io)
+
+Decided 2026-12-18: Cloudflare is dropped in favour of Fly.io. Nothing had been deployed to Cloudflare.
+The code still targets Cloudflare until PLAN.md milestone H is done; "D1" elsewhere in this document
+means the SQLite database.
+
+- **Server**: Astro's Node adapter in standalone mode. One machine (shared CPU, 512 MB), always on,
+  in a US-west region. Pages stay prerendered; only `/api/*` runs per request.
+- **Database**: a SQLite file on a 1 GB Fly volume, opened with Node's built-in `node:sqlite` (the
+  tests already use it; `better-sqlite3` is the fallback). The code keeps its current small database
+  interface, so the queries don't change. Migrations run when the server starts.
+- **Backups**: the volume is a single disk, so the database is copied off the machine on a schedule.
+  **[OPEN]** Litestream to an S3-compatible bucket, or a nightly file copy.
+- **Secrets**: `fly secrets set`. Locally they are read from `.env` (replacing `.dev.vars`).
+- **Deploys**: a GitHub Actions workflow in the live repository runs the checks and `fly deploy` on
+  every push to `main`, using a deploy token limited to this one app. A failed check or build
+  leaves the previous version live.
+- **Domain**: DNS stays at the registrar. An A and AAAA record point at Fly, which issues the
+  certificate.
+- **Visitor address** for rate limits: the `Fly-Client-IP` header.
+- **Cost**: about $4–6 a month (machine, memory, volume, optional dedicated address).
+- **Trade-offs accepted**: brief downtime on each deploy (one machine), and the server image and
+  Node version need occasional updates by the developer.
 
 ### Content layout
 
@@ -73,7 +97,7 @@ src/data/
 | `/thank-you` | Order success | Verifies `session_id` server-side; shows the order summary. |
 | `/about`, `/faq`, `/contact` | Info | `/contact` posts to `/api/contact`, which emails the owner. |
 | `/legal/*` | Terms, privacy, shipping and returns, health disclaimer | |
-| `/api/*` | Workers | `checkout`, `webhook`, `order`, `contact`, `newsletter/*`, `booking/*` |
+| `/api/*` | Server | `checkout`, `webhook`, `order`, `contact`, `newsletter/*`, `booking/*` |
 
 Global: `Nav` (with a mobile menu), `CartDrawer`, `Footer`, `ArtLayer` (persistent).
 
@@ -297,7 +321,7 @@ A later option is CalDAV write-back with an Apple app-specific password, so book
 4. **Notify**:
    - the client gets a confirmation email with an `.ics` attachment and signed **Cancel / Reschedule** links;
    - the owner gets a copy with an `.ics` too.
-5. **Remind**: the cron Worker emails the client 24 hours before and expires stale holds.
+5. **Remind**: the scheduled job emails the client 24 hours before and expires stale holds.
 
 ### Availability computation (server)
 
@@ -345,7 +369,7 @@ blocked_dates(date, reason)  -- optional manual override on top of the ICS feed
 
 ### Cron
 
-Cloudflare Pages has no scheduled handlers, so a tiny separate Worker (`workers/cron`) with a Cron Trigger shares the D1 binding. It runs every 10 minutes to expire holds and send 24-hour reminders.
+The server is one always-on machine, so a timer inside it runs every 10 minutes to expire holds and send 24-hour reminders. Each run claims its work in the database first, so a restart mid-run cannot send a reminder twice.
 
 ### Content and privacy
 
@@ -413,7 +437,7 @@ FORWARD_EMAIL_PASSWORD, EMAIL_FROM, OWNER_EMAIL,
 OWNER_ICS_URL,                          # iCloud published calendar URL(s), comma-separated
 SIGNING_SECRET,                         # HMAC for booking + newsletter tokens
 DEBUG                                   # log emails instead of sending
-D1 binding: DB
+DATABASE_PATH                           # the SQLite file on the Fly volume, e.g. /data/thedivinevine.db
 ```
 
 Guard: in dev, refuse any key that isn't `sk_test_`. This is heavymeta's guard.
@@ -440,7 +464,7 @@ Guard: in dev, refuse any key that isn't `sk_test_`. This is heavymeta's guard.
    - availability and ICS feed;
    - holds;
    - paid and request flows;
-   - emails and the cron Worker.
+   - emails and the scheduled job.
 5. **Newsletter and contact**: forms, D1, double opt-in.
 6. **Launch**:
    - legal pages;
@@ -479,3 +503,5 @@ Guard: in dev, refuse any key that isn't `sk_test_`. This is heavymeta's guard.
 | 2026-10-30 | Build order changed: commerce, contact/newsletter and booking before the art layer (see `PLAN.md`). |
 | 2026-10-30 | Local secrets live in `.dev.vars` (read by both `astro dev` and `wrangler pages dev`); Vitest for unit tests. |
 | 2026-12-18 | Forward Email replaces both Mailtrap (sending) and Cloudflare Email Routing (forwarding): one provider, already paid for. Stripe kept over Polar, which prohibits physical goods and consultations. |
+| 2026-12-18 | Hosting moves from Cloudflare (Pages, Workers, D1) to Fly.io: one Node server with a SQLite file on a volume, deployed by GitHub Actions. Chosen over security concerns with Cloudflare; nothing had been deployed yet. |
+| 2026-12-18 | Owner editor app: a Mac app that publishes to the owner's fork (EDITOR.md). |

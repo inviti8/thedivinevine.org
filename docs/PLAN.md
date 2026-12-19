@@ -46,6 +46,22 @@ Last updated: 2026-10-30.
   landing-page form as a Svelte island; `/newsletter/confirmed`, `/unsubscribed`, `/expired` pages
 - [ ] **Needs Forward Email approval and a `SIGNING_SECRET`:** one real contact message and one real signup
 
+## H. Move hosting to Fly.io (DESIGN.md §2 "Hosting") — do before D
+
+Nothing is deployed yet, so this is a code change, not a migration of live data.
+
+- [ ] Swap `@astrojs/cloudflare` for `@astrojs/node` (standalone); remove `wrangler.toml` and `wrangler`
+- [ ] Database: a `node:sqlite` driver behind the interface the code already uses (promote `src/test/d1.ts`);
+  WAL mode; migrations applied at server start; `DATABASE_PATH` setting
+- [ ] Settings from `process.env`; local secrets move from `.dev.vars` to `.env`; update `src/lib/env.ts`
+- [ ] Rate limits read `Fly-Client-IP`
+- [ ] `Dockerfile` and `fly.toml` (one always-on machine, 512 MB, 1 GB volume at `/data`, health check on
+  `/api/health`)
+- [ ] GitHub Actions workflow: check, test, build, then `fly deploy` on push to `main`
+- [ ] Database backups off the machine (DESIGN.md open point)
+- [ ] Update README, RUNBOOK and `.dev.vars.example` (they still describe the Cloudflare setup)
+- [ ] All tests pass; a test purchase works against the Node server locally
+
 ## D. Booking (DESIGN.md §7)
 
 - [ ] Availability engine (weekly hours − bookings − ICS busy − blocked dates − notice/horizon ± buffer),
@@ -55,7 +71,7 @@ Last updated: 2026-10-30.
 - [ ] Paid flow via Checkout (`kind='booking'`); request flow with owner Confirm/Decline links
 - [ ] Emails with `.ics` invites; `/booking/confirmed`, `/booking/manage` (cancel/reschedule)
 - [ ] Svelte month grid + slot list + intake form
-- [ ] Cron Worker (`workers/cron`): expire holds, 24 h reminders
+- [ ] Scheduled job inside the server: expire holds, 24 h reminders
 
 ## E. Art layer (DESIGN.md §5)
 
@@ -65,8 +81,8 @@ Last updated: 2026-10-30.
 
 ## F. Launch (DESIGN.md §11.6)
 
-- [ ] Cloudflare Pages project + D1 (`wrangler d1 create`, real `database_id`, `npm run db:migrate:remote`)
-- [ ] Secrets in Pages; Forward Email aliases and outbound approval (DKIM, Return-Path, DMARC)
+- [ ] Fly.io app, volume and first deploy; DNS A/AAAA records at the registrar; certificate issued
+- [ ] Secrets set with `fly secrets`; deploy token saved as a GitHub Actions secret; Forward Email aliases and outbound approval (DKIM, Return-Path, DMARC)
 - [ ] Stripe live account + webhook endpoint (`/api/webhook`, the four `checkout.session.*` events) and a
   restricted live key
 - [ ] SEO/OG images, legal page review, real products and photos
@@ -86,7 +102,7 @@ EDITOR.md §11. Not started.
 | Shipping rates (current values are estimates) | F |
 | Consultation hours, lengths, the $75 price, FaceTime link | D |
 | iCloud "Divine Vine — Unavailable" published calendar link | D |
-| Domain registrar / Cloudflare access | F |
+| Domain registrar access; a Fly.io account (whose, see EDITOR.md §7) | F |
 
 ## Notes
 

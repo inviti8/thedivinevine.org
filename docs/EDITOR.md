@@ -1,10 +1,14 @@
 # Owner editor app — design
 
-Status: **Draft v1** (2026-12-18). Agreed in discussion; items marked **[OPEN]** still need a decision.
+Status: **Draft v2** (2026-12-18). Agreed in discussion; items marked **[OPEN]** still need a decision.
 
 A small Mac app that lets the owner manage the shop's content without seeing files, markdown or git.
 She fills in forms; the app writes the files, commits them and pushes to her GitHub fork; the site
 rebuilds. No part of it runs on the public site.
+
+**Long-term goal**: the owner and her own Claude run the site with no help from the developer. The
+app is therefore also the place where Claude gets the tools and the written direction to look after
+the server (§8).
 
 ## 1. Why an app and not an admin page
 
@@ -23,7 +27,8 @@ rebuilds. No part of it runs on the public site.
 | Git | The app drives `git` and `gh` as outside tools, the way Inkternity's web publish does (`infinipaint/docs/design/WEB_EXPORT.md` §3.9). It does not call GitHub's API itself. |
 | Where the code lives | This repo, in `editor/`, with its own `package.json`. |
 | Signing | Unsigned at first, installed with a walkthrough (§9). Signed and notarized later with the existing Apple Developer ID. |
-| Claude | A built-in MCP server with content-only tools (§8). No infrastructure access. |
+| Claude | A built-in MCP server in three tiers: content, routine upkeep and maintenance (§8), with a runbook. |
+| Accounts | The owner holds every account (GitHub, Fly.io, Stripe, Forward Email, the domain). The developer has access only during the build. |
 
 ## 3. What she can edit
 
@@ -71,8 +76,8 @@ it, and it is separate from any clone she made by hand.
 3. **If the push is refused** (the fork moved): fetch, reset, re-apply the form's values to the fresh
    files, commit and push again. She sees "Saving…", never a git message.
 4. **After the push**: show "Publishing — live in about two minutes", then confirm once the deploy
-   finishes. **[OPEN]** how to read deploy status: Cloudflare Pages reports to GitHub on each commit,
-   which `gh` can read; to be verified.
+   finishes. The deploy is a GitHub Actions run on her fork (DESIGN.md §2 "Hosting"), so the app
+   follows it with `gh run watch`.
 5. **Undo**: "Undo last change" reverts the most recent commit made by the app and pushes.
 
 If a deploy fails, the app says so and offers the undo. A failed deploy leaves the previous version
@@ -101,30 +106,89 @@ Her fork owns the content; the developer keeps improving the code in `inviti8/th
   - content paths (§4) always keep **her** version;
   - a conflict anywhere else stops the update, changes nothing, and tells her to contact the developer.
 - After the handoff, upstream stops editing content files, so merges stay clean.
-- Updates that need more than code (a database migration, a new secret) are still done by the
-  developer. The update notes say so, and the app shows them before she confirms.
+- Database changes apply themselves when the new version starts (DESIGN.md §2 "Hosting"). An update
+  that needs a new secret says so in its notes, and the app asks her for the value before it installs.
+- Once the developer has stepped away there may be no upstream updates at all. The site keeps
+  running without them.
 
 ## 7. Hosting ownership
 
 "Full ownership of her fork" means the live site must build from **her fork**.
 
-- **[OPEN]** Which accounts own Cloudflare (Pages and D1), Stripe and Forward Email: hers, or the
-  developer's with her fork connected? This decides who can do the upkeep in §6.
-- Whoever owns Cloudflare connects the Pages project to her fork once, at launch.
+- The site is hosted on Fly.io and deployed by a GitHub Actions workflow on every push to `main`.
+  For her fork to be the live repo, Actions must be switched on in the fork (GitHub turns them off
+  in forks by default) and the fork needs the Fly deploy token as a repository secret. Both are
+  one-time setup by the developer.
+- Because she is to run the site alone, **she owns every account**: GitHub, Fly.io, Stripe, Forward
+  Email and the domain registrar. The developer is a member of each during the build and is removed
+  at handoff (§11).
 
-## 8. Claude (MCP server)
+## 8. Claude as the site's operator (MCP server)
 
-The app includes an MCP server so Claude's desktop app can make the same changes the forms can.
-It is the same binary started with a flag, and uses the same save path as §4.
+The app includes an MCP server so Claude's desktop app can do what the forms and buttons can. It is
+the same binary started with a flag, and every tool goes through the same code as the app's own
+screens. The owner does not know the jargon, so Claude is expected to do the diagnosing; the tools
+and the runbook are what make that safe.
 
-- **Tools**: list products; read one; add; update fields; mark in or out of stock; feature;
-  add a journal post; change a shipping rate; change consultation hours; undo last change.
-- **Not offered**: anything touching code, Cloudflare, Stripe, email settings or credentials.
-  Server upkeep stays with the developer.
-- **Runbook**: the server's instructions carry the house rules: the wording rule on disease claims,
-  that cautions are required, how prices and sizes are written, and to confirm before publishing.
-- **Connecting**: a "Connect Claude" button registers the server with Claude's desktop app.
-  **[OPEN]** the exact mechanism (config entry or an extension bundle) is to be verified when built.
+### Three tiers of tools
+
+| Tier | What it covers | How it runs | Confirmation |
+|---|---|---|---|
+| **1. Content** | List, read, add and update products, categories and journal posts; in or out of stock; featured; shipping rates; consultation types and hours; undo last change | `git` and `gh` (§4) | Claude says what will change, then publishes |
+| **2. Routine upkeep** | Is the site up; last publish status and its error; publish again; restart the site; go back to the previous version; back up the database now; install a site update (§6) | GitHub Actions workflows started with `gh`. The Fly token stays in the fork's secrets and never reaches her Mac. | A dialog in the app for restart and roll back |
+| **3. Maintenance** | Read server logs; machine and disk status; replace a secret; restore the database from a backup; resize the machine or disk; renew the certificate | `flyctl`, with a token limited to this one app, kept in the keychain | A dialog in the app for every change; reads need none |
+
+Tier 2 is a fixed list: each action is a workflow file in the repo, so nothing outside that list
+can be done through it. Tier 3 is the part that can break the shop, so it carries the guard rails below.
+
+### Guard rails
+
+- **She confirms in the app, not in the chat.** A tool that changes the server makes the app show a
+  dialog saying in plain words what will happen and what could go wrong. Claude reporting that she
+  agreed is not enough.
+- **Secrets never pass through Claude.** Tools report only a secret's name and whether it is set. To
+  replace one, Claude asks the app to open a field; she pastes the value there.
+- **A backup first.** Restore, resize and site updates take a database backup before they start.
+- **Never offered, by anyone**: deleting the app, the disk, the repository or its history; anything
+  to do with billing; turning off the checks that run before a deploy.
+- **A record of everything.** Each action, by her or by Claude, is written to a log she can read in
+  the app, with the time and the outcome. Content changes are also in git.
+- **One thing at a time.** A second server action waits for the first to finish.
+
+**[OPEN]** What a Fly token limited to one app can and cannot do needs checking before tier 3 is
+built; the design assumes it covers logs, status, secrets, restarts and volumes for that app only.
+
+### The runbook
+
+`docs/OPERATIONS.md` in this repo is the single written source for running the site. The MCP server
+serves it to Claude, and the app shows it to her. It is written for Claude to act on:
+
+- **House rules**: the wording rule on disease claims, that cautions are required, how prices and
+  sizes are written, to confirm before publishing.
+- **By symptom**, each with what to check, in order, and the fix: the site is down; a publish
+  failed; checkout fails; an order was paid but no email arrived; emails bounce; the booking calendar
+  is wrong; the disk is full; the certificate expired.
+- **By task**: restore from a backup; replace a leaked key (Stripe, the mailbox password, the signing
+  secret); install a site update; take the shop offline for a day.
+- **Who to contact** when the runbook runs out: each provider's support, and what to tell them.
+
+Every build milestone adds its entries, so the runbook grows with the site instead of being written
+at the end.
+
+### Outside the app
+
+- **Code changes** are not an MCP tool. If the site's code needs fixing, Claude Code can work on her
+  fork directly; the checks in the deploy workflow keep a broken change from going live.
+- **Noticing problems**: an uptime check calls `/api/health` on a schedule and emails her when it
+  fails. **[OPEN]** which service runs it.
+- **Dependency updates**: automatic update pull requests on the fork, merged when the checks pass.
+- **Orders**: she learns of orders by email today. A screen to look up an order and mark it shipped
+  needs a way to read the database from the app. **[OPEN]** design this with tier 3.
+
+### Connecting Claude
+
+- A "Connect Claude" button registers the server with Claude's desktop app. **[OPEN]** the exact
+  mechanism (config entry or an extension bundle) is to be verified when built.
 - Needs a paid Claude plan with the desktop app on her Mac. **[OPEN]** whether she has one.
 
 ## 9. Building and installing
@@ -147,7 +211,8 @@ editor/
   src/                  screens and forms
   src-tauri/            Rust core: git/gh runner, file read/write, MCP server
 src/schema/             shared content and config schemas (site + editor)
-.github/workflows/      editor build
+.github/workflows/      editor build; site deploy; upkeep actions (restart, backup, roll back)
+docs/OPERATIONS.md      the runbook served to Claude (§8)
 ```
 
 The site build only reads `src/`, `public/` and its config files, so `editor/` doesn't affect it.
@@ -160,12 +225,16 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
 4. **Remaining screens**: categories, journal, shipping, booking.
 5. **First run and updates**: sign-in flow, fork creation, site-update merge.
 6. **Build workflow** and the unsigned install walkthrough.
-7. **MCP server** and the Claude connection.
-8. **Signing and notarization.**
+7. **MCP server, tier 1** (content) and the Claude connection; the runbook's house rules.
+8. **Upkeep workflows and MCP tier 2**; the uptime check; the runbook's symptom entries.
+9. **Maintenance mode and MCP tier 3**, behind the guard rails in §8.
+10. **Signing and notarization.**
+11. **Handoff**: accounts moved to the owner, developer access removed, a rehearsal in which Claude
+    restores the site from a backup using only the runbook.
 
 ## 12. Open questions
 
-1. Account ownership for Cloudflare, Stripe and Forward Email (§7).
+1. What an app-limited Fly token allows (§8).
 2. Her GitHub account name, and whether the existing fork is the one to keep.
 3. Whether she has a paid Claude plan (§8).
 4. Why she can't save files today. The app avoids her clone, but a disk permission problem could
