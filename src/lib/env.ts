@@ -75,6 +75,9 @@ export function parseEnv(raw: RuntimeEnv, { dev }: { dev: boolean }): ServerEnv 
 const DEFAULT_DATABASE_PATH = '.data/thedivinevine.db';
 let envFileLoaded = false;
 
+/** The server's own database connection (not for tests, which pass theirs in). */
+export const serverDb = (): Db => getDb(process.env.DATABASE_PATH?.trim() || DEFAULT_DATABASE_PATH);
+
 /** The real settings: the process environment plus the shared database connection. */
 function serverEnv(): RuntimeEnv {
   // `astro dev` doesn't put .env into process.env, so load it here. Values already
@@ -83,7 +86,7 @@ function serverEnv(): RuntimeEnv {
     envFileLoaded = true;
     if (existsSync('.env')) process.loadEnvFile('.env');
   }
-  return { ...process.env, DB: getDb(process.env.DATABASE_PATH?.trim() || DEFAULT_DATABASE_PATH) };
+  return { ...process.env, DB: serverDb() };
 }
 
 /** Tests pass their own settings in `locals.runtime.env`; the server leaves it unset. */

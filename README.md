@@ -7,6 +7,7 @@ Astro 5 + Svelte 5 + Tailwind v4, served by one Node server on Fly.io with a SQL
 - Design and decisions: [`docs/DESIGN.md`](docs/DESIGN.md).
 - Build plan and progress: [`docs/PLAN.md`](docs/PLAN.md).
 - Owner editor app (planned): [`docs/EDITOR.md`](docs/EDITOR.md).
+- Running the live site (health, backups, restore): [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
 ## Run
 

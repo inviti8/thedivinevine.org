@@ -59,12 +59,15 @@ Nothing is deployed yet, so this is a code change, not a migration of live data.
   `/api/health`); first deployed 2026-12-19 as a trial at `thedivinevine.fly.dev` (region `sjc`)
 - [x] GitHub Actions workflow: check, test, build, then `fly deploy` on push to `main` where `FLY_DEPLOY`
   is `true` — written, not yet run
-- [ ] Database backups off the machine (DESIGN.md open point)
+- [x] Database backups off the machine: nightly copy to a Fly storage bucket (`src/lib/backup.ts`,
+  [`OPERATIONS.md`](OPERATIONS.md)); the health check reports the last backup day
+- [x] Bucket created and the first backup uploaded from the live server (2026-12-19)
+- [ ] Rehearse a restore once before launch
 - [x] Update README, RUNBOOK and `.env.example`
 - [x] All tests pass; checkout creates a Stripe session against the built Node server locally
-- [ ] A full paid test purchase against the Node server (needs `stripe listen` running)
+- [x] A full paid test purchase on the deployed site (2026-12-19): Stripe webhook → order marked paid
 - [x] Docker image builds and runs (on Fly: health check passing, pages served, volume attached)
-- [ ] Set the secrets on Fly (`fly secrets set`); checkout and the forms answer "unavailable" until then
+- [x] Secrets set on Fly; a Stripe sandbox webhook points at `thedivinevine.fly.dev/api/webhook`
 
 ## D. Booking (DESIGN.md §7)
 

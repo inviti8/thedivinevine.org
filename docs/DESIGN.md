@@ -58,8 +58,10 @@ database.
 - **Database**: a SQLite file on a 1 GB Fly volume, opened with Node's built-in `node:sqlite`
   (`src/lib/db.ts`; `better-sqlite3` is the fallback if the built-in driver causes trouble). The code
   keeps its small database interface, so the queries didn't change. Migrations run when the server starts.
-- **Backups**: the volume is a single disk, so the database is copied off the machine on a schedule.
-  **[OPEN]** Litestream to an S3-compatible bucket, or a nightly file copy.
+- **Backups**: the volume is a single disk, so the server uploads a compressed copy of the database
+  to a Fly storage bucket once a day (about a month of daily copies, plus one per month for good).
+  Chosen over continuous replication because the restore is simpler and Stripe can fill a lost day.
+  See [OPERATIONS.md](OPERATIONS.md).
 - **Secrets**: `fly secrets set`. Locally they are read from `.env`.
 - **Deploys**: a GitHub Actions workflow (`.github/workflows/deploy.yml`) runs the checks on every
   push, and `fly deploy` on pushes to `main` in the repository where the variable `FLY_DEPLOY` is

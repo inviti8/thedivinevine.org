@@ -11,7 +11,9 @@ primary_region = 'sjc'
 [build]
 [env]
   DATABASE_PATH = '/data/thedivinevine.db'
-  PUBLIC_SITE_URL = 'https://thedivinevine.org'
+  # The trial address. Change to https://thedivinevine.org at launch, when the domain points here:
+  # links in emails and the return from Stripe's payment page are built from this.
+  PUBLIC_SITE_URL = 'https://thedivinevine.fly.dev'
 
 [[mounts]]
   source = 'data'
