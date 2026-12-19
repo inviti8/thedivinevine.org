@@ -96,7 +96,27 @@ of the site live.
 4. **Check.** A "Check setup" screen reports tools, sign-in, repository and last deploy, and changes
    nothing. This is what the developer asks her to read out over the phone.
 
-Note: the `gh` sign-in covers her whole GitHub account, not only this repository.
+Note: the `gh` sign-in covers her whole GitHub account, not only this repository. It asks for the
+`workflow` permission as well, because a site update (§6) includes the publish workflow's file and
+GitHub refuses such a push without it.
+
+How it is built (`editor/src-tauri/src/github.rs`):
+
+- **The GitHub tool** is downloaded from its latest release with the system's `curl`, checked against
+  the release's published checksum, and unpacked into the app's `tools` folder.
+- **Sign-in** runs `gh auth login --web`. The app reads the one-time code from it, shows the code, and
+  opens `github.com/login/device` in the browser. The screen moves on when GitHub has the code.
+- **Her copy** is made with `gh repo fork`. The app then tries to switch on the publish checks in the
+  new copy; whether that worked shows in "Check setup".
+- **Check setup** (the button at the top right) lists tools, sign-in, repository, whether she may
+  publish, whether the publish checks and the live-site switch are on, whether the web host's key is
+  present, and how the last publish went. It only reads.
+- **After a save** the app asks GitHub every 15 seconds how the publish is going and says, in plain
+  words, when the change is live, or which step stopped it.
+
+For trying this without touching the sign-ins a computer already has, set `VINE_EDITOR_GH_CONFIG` to
+an empty folder: `gh` keeps its sign-in there instead. `VINE_EDITOR_UPSTREAM` stands in for the
+developer's repository when trying site updates in test mode.
 
 ## 6. Site software updates
 
@@ -232,7 +252,11 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
 4. **Remaining screens**: categories, journal, shipping, booking. ✅ 2026-12-19 (verified on Windows in
    test mode). Hand-built; a second pass will make sections data-driven, one description file per
    content folder, so a section can be added without a new app.
-5. **First run and updates**: sign-in flow, fork creation, site-update merge.
+5. **First run and updates**: sign-in flow, fork creation, site-update merge, "Check setup", and
+   following a publish until it is live. Written 2026-12-19. Tried on Windows: the site update (against
+   practice repositories), the download of the GitHub tool, and the sign-in up to the point where
+   GitHub shows the one-time code. **Not yet tried by anyone**: finishing a sign-in, making a fork,
+   "Check setup" and the publish follower against a real repository, and all of it on a Mac.
 6. **Build workflow** and the unsigned install walkthrough. (Workflow written 2026-12-19, not yet run.)
 7. **MCP server, tier 1** (content) and the Claude connection; the runbook's house rules.
 8. **Upkeep workflows and MCP tier 2**; the uptime check; the runbook's symptom entries.

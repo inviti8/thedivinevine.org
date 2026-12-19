@@ -132,3 +132,9 @@ input[type="date"], input[type="time"] {
 .day-hours { flex: 1; display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; }
 .range { display: flex; gap: 0.5rem; align-items: center; }
 .card > .field:first-child { margin-top: 0; }
+
+/* Setup and Check setup */
+.code { font-size: 2rem; letter-spacing: 0.2em; font-family: ui-monospace, Menlo, Consolas, monospace; margin: 0.5rem 0; user-select: all; }
+.topbar button.quiet { background: transparent; border: 1px solid currentColor; color: inherit; padding: 0.2rem 0.7rem; font-size: 0.85rem; margin-left: 0.75rem; opacity: 0.85; }
+.topbar button.quiet:hover:not(:disabled) { opacity: 1; }
+.checks li button { margin-left: 0.5rem; }

@@ -2,6 +2,7 @@
 //! ask for. The work on the repository itself is in git.rs.
 
 mod git;
+mod github;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,7 +11,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
-use git::{Change, FileEntry, Repo, SaveResult};
+use git::{Change, FileEntry, Repo, SaveResult, UpdateInfo};
+use github::{CheckLine, Deploy, SignIn};
 
 /// The developer's repository, which the owner's fork is made from.
 const UPSTREAM: &str = "inviti8/thedivinevine.org";
@@ -20,8 +22,15 @@ const REPO_NAME: &str = "thedivinevine.org";
 /// instead of a GitHub repository so nothing is pushed to the real site.
 const DEV_REPO_VAR: &str = "VINE_EDITOR_REPO";
 
+/// For development and testing only: stands in for the developer's repository
+/// when trying out site updates.
+const DEV_UPSTREAM_VAR: &str = "VINE_EDITOR_UPSTREAM";
+
 /// One repository action at a time (docs/EDITOR.md §8).
 struct Busy(Mutex<()>);
+
+/// The sign-in that is waiting for its code to be entered on GitHub, if any.
+struct PendingSignIn(Mutex<Option<SignIn>>);
 
 #[derive(Default, Serialize, Deserialize)]
 struct Settings {
@@ -105,6 +114,22 @@ fn dev_repo() -> Option<String> {
     std::env::var(DEV_REPO_VAR).ok().filter(|v| !v.trim().is_empty())
 }
 
+/// Where site updates come from, or None when this copy is the developer's own
+/// repository (or a practice one) and so has nothing to update from.
+fn upstream_url(app: &AppHandle) -> CmdResult<Option<String>> {
+    if let Some(url) = std::env::var(DEV_UPSTREAM_VAR).ok().filter(|v| !v.trim().is_empty()) {
+        return Ok(Some(url));
+    }
+    if dev_repo().is_some() {
+        return Ok(None);
+    }
+    let settings = load_settings(&data_dir(app)?);
+    Ok(match settings.repo {
+        Some(repo) if !repo.eq_ignore_ascii_case(UPSTREAM) => Some(format!("https://github.com/{UPSTREAM}.git")),
+        _ => None,
+    })
+}
+
 fn version(program: &Path) -> Option<String> {
     let mut c = git::command(program);
     c.arg("--version");
@@ -112,9 +137,7 @@ fn version(program: &Path) -> Option<String> {
 }
 
 fn gh_out(gh: &Path, args: &[&str]) -> git::Result<String> {
-    let mut c = git::command(gh);
-    c.args(args);
-    git::run(c)
+    github::gh(gh, args)
 }
 
 fn gh_login(gh: &Path) -> Option<String> {
@@ -233,6 +256,130 @@ fn connect(app: AppHandle, busy: State<Busy>, repo: String) -> CmdResult<Status>
     status(app)
 }
 
+/// Downloads the GitHub tool into the app's own folder (docs/EDITOR.md §5).
+#[tauri::command(async)]
+fn install_gh(app: AppHandle, busy: State<Busy>) -> CmdResult<Status> {
+    {
+        let _one = busy.0.lock().map_err(text)?;
+        let tools = data_dir(&app)?.join("tools");
+        fs::create_dir_all(&tools).map_err(text)?;
+        github::install_gh(&tools).map_err(text)?;
+    }
+    status(app)
+}
+
+/// On a Mac without Git, asks macOS to show its own "install the developer tools" window.
+#[tauri::command(async)]
+fn install_git() -> CmdResult<()> {
+    if !cfg!(target_os = "macos") {
+        return Err("Install Git from git-scm.com, then press “Check again”.".into());
+    }
+    let mut c = git::command(Path::new("/usr/bin/xcode-select"));
+    c.arg("--install");
+    git::run(c).map(|_| ()).map_err(|e| format!("macOS could not start the install. {e}"))
+}
+
+/// Starts signing in to GitHub: returns the one-time code to type on GitHub's
+/// page, and opens that page in the browser.
+#[tauri::command(async)]
+fn sign_in_start(app: AppHandle, pending: State<PendingSignIn>) -> CmdResult<String> {
+    let gh = tool(&app, "gh").ok_or("The GitHub tool (gh) is not installed.")?;
+    if let Some(old) = pending.0.lock().map_err(text)?.take() {
+        old.cancel();
+    }
+    let test_config = std::env::var_os(git::GH_CONFIG_VAR).is_some_and(|v| !v.is_empty());
+    let (sign_in, code) = SignIn::start(&gh, test_config).map_err(text)?;
+    *pending.0.lock().map_err(text)? = Some(sign_in);
+    // If the browser can't be opened the screen still shows the address to go to.
+    let _ = github::open_device_page();
+    Ok(code)
+}
+
+/// Waits until the code has been entered on GitHub (or the wait is cancelled).
+#[tauri::command(async)]
+fn sign_in_finish(app: AppHandle, pending: State<PendingSignIn>) -> CmdResult<Status> {
+    loop {
+        {
+            let mut slot = pending.0.lock().map_err(text)?;
+            let Some(sign_in) = slot.as_mut() else { return Err("The sign-in was cancelled.".into()) };
+            match sign_in.poll() {
+                Ok(None) => {}
+                Ok(Some(())) => {
+                    slot.take();
+                    break;
+                }
+                Err(e) => {
+                    slot.take();
+                    return Err(e.to_string());
+                }
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(700));
+    }
+    status(app)
+}
+
+#[tauri::command(async)]
+fn sign_in_cancel(pending: State<PendingSignIn>) -> CmdResult<()> {
+    if let Some(sign_in) = pending.0.lock().map_err(text)?.take() {
+        sign_in.cancel();
+    }
+    Ok(())
+}
+
+/// Makes the signed-in person's own copy of the shop on GitHub. Returns its name.
+#[tauri::command(async)]
+fn create_fork(app: AppHandle, busy: State<Busy>) -> CmdResult<String> {
+    let _one = busy.0.lock().map_err(text)?;
+    let gh = tool(&app, "gh").ok_or("The GitHub tool (gh) is not installed.")?;
+    let login = gh_login(&gh).ok_or("Not signed in to GitHub yet.")?;
+    github::create_fork(&gh, UPSTREAM, &login, REPO_NAME).map_err(text)
+}
+
+/// The "Check setup" report: everything about this computer's and the
+/// repository's setup, in plain words. Changes nothing.
+#[tauri::command(async)]
+fn check_setup(app: AppHandle) -> CmdResult<Vec<CheckLine>> {
+    let now = status(app.clone())?;
+    let line = |label: &str, ok: Option<bool>, detail: String| CheckLine { label: label.into(), ok, detail };
+    let mut out = vec![line("Git", Some(now.git.is_some()), now.git.clone().unwrap_or_else(|| "Not installed.".into()))];
+    if now.test_repo {
+        out.push(line("Test mode", Some(true), format!("Publishing to a practice repository: {}", now.repo.clone().unwrap_or_default())));
+        out.push(line("Shop's files", Some(now.cloned), if now.cloned { "Downloaded.".into() } else { "Not downloaded yet.".into() }));
+        return Ok(out);
+    }
+    out.push(line("GitHub tool", Some(now.gh.is_some()), now.gh.clone().unwrap_or_else(|| "Not installed.".into())));
+    out.push(line(
+        "GitHub sign-in",
+        Some(now.login.is_some()),
+        now.login.as_ref().map(|l| format!("Signed in as {l}.")).unwrap_or_else(|| "Not signed in.".into()),
+    ));
+    match (tool(&app, "gh"), &now.login, &now.repo) {
+        (Some(gh), Some(login), Some(repo)) => {
+            out.push(line("Shop's files", Some(now.cloned), if now.cloned { "Downloaded.".into() } else { "Not downloaded yet.".into() }));
+            out.extend(github::repo_report(&gh, repo, login));
+        }
+        (_, _, None) => out.push(line("Shop repository", Some(false), "Not chosen yet.".into())),
+        _ => {}
+    }
+    out.push(line("App's folder", None, now.data_dir));
+    Ok(out)
+}
+
+/// Where the publish of one change has got to. None in test mode, where nothing is deployed.
+#[tauri::command(async)]
+fn deploy_status(app: AppHandle, commit: String) -> CmdResult<Option<Deploy>> {
+    if dev_repo().is_some() {
+        return Ok(None);
+    }
+    if commit.len() != 40 || !commit.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("That is not a change's id.".into());
+    }
+    let gh = tool(&app, "gh").ok_or("The GitHub tool (gh) is not installed.")?;
+    let repo = load_settings(&data_dir(&app)?).repo.ok_or("No shop repository is connected.")?;
+    github::deploy_status(&gh, &repo, &commit).map(Some).map_err(text)
+}
+
 /// Brings the app's copy up to date with what is published.
 #[tauri::command(async)]
 fn sync(app: AppHandle, busy: State<Busy>) -> CmdResult<String> {
@@ -272,6 +419,23 @@ fn undo(app: AppHandle, busy: State<Busy>) -> CmdResult<String> {
     open_repo(&app)?.undo().map_err(text)
 }
 
+/// Whether the developer has published improvements to the site that this shop
+/// doesn't have yet. None when there is nowhere to get updates from.
+#[tauri::command(async)]
+fn update_check(app: AppHandle, busy: State<Busy>) -> CmdResult<Option<UpdateInfo>> {
+    let Some(upstream) = upstream_url(&app)? else { return Ok(None) };
+    let _one = busy.0.lock().map_err(text)?;
+    open_repo(&app)?.update_check(&upstream).map(Some).map_err(text)
+}
+
+/// Installs the waiting site update and publishes it.
+#[tauri::command(async)]
+fn update_install(app: AppHandle, busy: State<Busy>) -> CmdResult<UpdateInfo> {
+    let upstream = upstream_url(&app)?.ok_or("This copy of the shop has nowhere to get updates from.")?;
+    let _one = busy.0.lock().map_err(text)?;
+    open_repo(&app)?.update(&upstream).map_err(text)
+}
+
 #[tauri::command(async)]
 fn last_change(app: AppHandle) -> CmdResult<LastChange> {
     let (description, can_undo) = open_repo(&app)?.last_change().map_err(text)?;
@@ -281,8 +445,11 @@ fn last_change(app: AppHandle) -> CmdResult<LastChange> {
 pub fn run() {
     tauri::Builder::default()
         .manage(Busy(Mutex::new(())))
+        .manage(PendingSignIn(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
-            status, candidates, connect, sync, list_files, list_images, read_image, save, undo, last_change
+            status, candidates, connect, sync, list_files, list_images, read_image, save, undo, last_change,
+            update_check, update_install,
+            install_gh, install_git, sign_in_start, sign_in_finish, sign_in_cancel, create_fork, check_setup, deploy_status
         ])
         .run(tauri::generate_context!())
         .expect("the editor could not start");

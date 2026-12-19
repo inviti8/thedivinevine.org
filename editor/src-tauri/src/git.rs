@@ -21,7 +21,11 @@ pub const CONTENT_PATHS: [&str; 3] = ["src/content", "src/data", "public/images"
 /// Marks a commit as made by this app, which is what "Undo last change" looks for.
 pub const TRAILER: &str = "Published-with: The Divine Vine editor";
 
+pub const GH_CONFIG_VAR: &str = "VINE_EDITOR_GH_CONFIG";
+
 const BRANCH: &str = "main";
+/// Where the developer's `main` is kept after a fetch.
+const UPSTREAM_REF: &str = "refs/remotes/upstream/main";
 const PUSH_ATTEMPTS: usize = 3;
 
 #[derive(Debug)]
@@ -74,6 +78,11 @@ pub fn command(program: &Path) -> Command {
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GH_PROMPT_DISABLED", "1")
         .env("NO_COLOR", "1");
+    // Development and testing only: a separate folder for gh's sign-in, so trying
+    // the sign-in flow doesn't touch the sign-ins this computer already has.
+    if let Some(dir) = std::env::var_os(GH_CONFIG_VAR).filter(|v| !v.is_empty()) {
+        c.env("GH_CONFIG_DIR", dir);
+    }
     c
 }
 
@@ -105,6 +114,16 @@ pub struct Change {
 pub struct FileEntry {
     pub path: String,
     pub text: String,
+}
+
+/// What the developer's repository has that this one doesn't.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    /// How many changes are waiting.
+    pub count: usize,
+    /// Their descriptions, newest first (at most 20).
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -299,6 +318,78 @@ impl Repo {
             return Err(e);
         }
         Ok(subject)
+    }
+
+    /// Fetches the developer's `main` and reports what is new in it. Changes nothing
+    /// that is published.
+    pub fn update_check(&self, upstream: &str) -> Result<UpdateInfo> {
+        self.sync()?;
+        self.fetch_upstream(upstream)?;
+        self.pending_update()
+    }
+
+    fn fetch_upstream(&self, upstream: &str) -> Result<()> {
+        let refspec = format!("+refs/heads/{BRANCH}:{UPSTREAM_REF}");
+        self.git(&["fetch", "--quiet", "--no-tags", upstream, &refspec]).map(|_| ())
+    }
+
+    fn pending_update(&self) -> Result<UpdateInfo> {
+        let range = format!("HEAD..{UPSTREAM_REF}");
+        let count = self.git(&["rev-list", "--count", &range])?.trim().parse().unwrap_or(0);
+        let notes = self.git(&["log", "--no-merges", "--max-count=20", "--format=%s", &range])?;
+        Ok(UpdateInfo { count, notes: notes.lines().map(String::from).collect() })
+    }
+
+    /// Installs a site update (docs/EDITOR.md §6): merges the developer's `main`
+    /// into this repository's and publishes the result.
+    /// - Everything under the content paths stays exactly as it is here.
+    /// - If the two sides changed the same thing anywhere else, nothing is
+    ///   published and the copy is put back as it was.
+    pub fn update(&self, upstream: &str) -> Result<UpdateInfo> {
+        self.sync()?;
+        self.fetch_upstream(upstream)?;
+        let pending = self.pending_update()?;
+        if pending.count == 0 {
+            return Ok(pending);
+        }
+        let outcome = self.merge_upstream();
+        if outcome.is_err() {
+            // Whatever state the merge left behind, go back to what is published.
+            let _ = self.git(&["merge", "--abort"]);
+            let _ = self.sync();
+        }
+        outcome.map(|()| pending)
+    }
+
+    fn merge_upstream(&self) -> Result<()> {
+        let name = format!("user.name={}", self.author.0);
+        let email = format!("user.email={}", self.author.1);
+        // A non-zero exit here usually just means "there are conflicts"; what
+        // matters is whether a merge was started and what is left unresolved.
+        let merged = self.git(&["-c", &name, "-c", &email, "merge", "--no-commit", "--no-ff", UPSTREAM_REF]);
+        if self.git(&["rev-parse", "--quiet", "--verify", "MERGE_HEAD"]).is_err() {
+            return err(format!(
+                "The update could not be started. {}",
+                merged.err().map(|e| e.0).unwrap_or_default()
+            ));
+        }
+        // Content: drop whatever the merge did there and take this repository's own files back.
+        for path in CONTENT_PATHS {
+            self.git(&["rm", "-r", "--force", "--quiet", "--ignore-unmatch", "--", path])?;
+            if !self.git(&["ls-tree", "--name-only", "HEAD", "--", path])?.is_empty() {
+                self.git(&["checkout", "HEAD", "--", path])?;
+            }
+        }
+        let unresolved = self.git(&["diff", "--name-only", "--diff-filter=U"])?;
+        if !unresolved.is_empty() {
+            return err(format!(
+                "This update changes files that were also changed in this shop's copy, so it was not installed and nothing has changed. Please contact the developer. Files: {}",
+                unresolved.lines().collect::<Vec<_>>().join(", ")
+            ));
+        }
+        // No undo marker: "Undo last change" is for content, not for site updates.
+        self.git(&["-c", &name, "-c", &email, "commit", "--quiet", "-m", "Install site update"])?;
+        self.push().map_err(|e| GitError(format!("The update could not be published. {}", e.0)))
     }
 
     /// The description of the most recent change, and whether "undo" applies to it.
@@ -529,6 +620,65 @@ mod tests {
         assert_eq!(repo.undo().unwrap(), "Update Tea");
         assert_eq!(f.remote_file("src/content/products/tea.mdx").unwrap(), "---\nname: Tea\n---\n\nA tea.");
         assert_eq!(f.remote_log(), ["Undo: Update Tea", "Update Tea", "Start"]);
+    }
+
+    /// A second bare repository standing in for the developer's, starting as a copy of the shop's.
+    fn upstream(f: &Fixture) -> (PathBuf, PathBuf) {
+        f.raw(&f.root, &["clone", "--quiet", "--bare", "origin.git", "upstream.git"]);
+        f.raw(&f.root, &["clone", "--quiet", "upstream.git", "dev"]);
+        (f.root.join("upstream.git"), f.root.join("dev"))
+    }
+
+    #[test]
+    fn update_brings_new_code_and_keeps_the_shops_own_content() {
+        let f = Fixture::new();
+        let repo = f.repo("app");
+        let (up, dev) = upstream(&f);
+        let up = up.to_string_lossy().to_string();
+        assert_eq!(repo.update_check(&up).unwrap(), UpdateInfo { count: 0, notes: vec![] });
+        assert_eq!(repo.update(&up).unwrap().count, 0);
+        assert_eq!(f.remote_log(), ["Start"]);
+
+        // The owner edits a product; the developer changes code, the same product and adds a sample product.
+        repo.save(&[text("src/content/products/tea.mdx", "---\nname: Her Tea\n---\n")], "Update Tea").unwrap();
+        write(&dev, "src/pages/index.astro", "<h1>New home</h1>\n");
+        write(&dev, "src/content/products/tea.mdx", "---\nname: Developer Tea\n---\n");
+        write(&dev, "src/content/products/sample.mdx", "---\nname: Sample\n---\n");
+        f.commit_all(&dev, "Improve the home page");
+
+        let waiting = repo.update_check(&up).unwrap();
+        assert_eq!(waiting, UpdateInfo { count: 1, notes: vec!["Improve the home page".into()] });
+        assert_eq!(f.remote_file("src/pages/index.astro").unwrap(), "<h1>Home</h1>"); // checking changes nothing
+
+        assert_eq!(repo.update(&up).unwrap().count, 1);
+        assert_eq!(f.remote_file("src/pages/index.astro").unwrap(), "<h1>New home</h1>");
+        assert_eq!(f.remote_file("src/content/products/tea.mdx").unwrap(), "---\nname: Her Tea\n---");
+        assert!(f.remote_file("src/content/products/sample.mdx").is_none());
+        assert_eq!(f.remote_log()[0], "Install site update");
+        assert_eq!(repo.update_check(&up).unwrap().count, 0);
+        // A site update is not something "Undo last change" touches.
+        assert!(!repo.last_change().unwrap().1);
+    }
+
+    #[test]
+    fn update_stops_when_code_was_changed_on_both_sides() {
+        let f = Fixture::new();
+        let repo = f.repo("app");
+        let (up, dev) = upstream(&f);
+        let up = up.to_string_lossy().to_string();
+        let seed = f.root.join("seed");
+        write(&seed, "src/pages/index.astro", "<h1>Changed in the shop's copy</h1>\n");
+        f.commit_all(&seed, "Local code change");
+        write(&dev, "src/pages/index.astro", "<h1>Changed by the developer</h1>\n");
+        f.commit_all(&dev, "Developer code change");
+
+        let refused = repo.update(&up).unwrap_err().0;
+        assert!(refused.contains("contact the developer") && refused.contains("src/pages/index.astro"), "{refused}");
+        assert_eq!(f.remote_log(), ["Local code change", "Start"]);
+        // The copy is clean and still works.
+        assert!(repo.git(&["status", "--porcelain"]).unwrap().is_empty());
+        repo.save(&[text("src/content/products/tea.mdx", "after\n")], "Update Tea").unwrap();
+        assert_eq!(f.remote_log()[0], "Update Tea");
     }
 
     #[test]

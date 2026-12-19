@@ -115,7 +115,10 @@ manage content through forms. Build order is in EDITOR.md §11.
 - [ ] Run the build workflow (`.github/workflows/editor.yml`) and try the Mac build on a Mac
 - [x] Remaining screens: categories, journal, shipping, booking; verified on Windows in test mode
 - [ ] Second pass: sections described by a file per content folder instead of hand-built screens
-- [ ] First run (guided sign-in, fork), following the deploy after a save, site updates
+- [x] Site updates: merge the developer's changes, keep her content; verified on Windows in test mode
+- [x] First run (install the GitHub tool, guided sign-in, fork), "Check setup", following the deploy after a
+  save — written; sign-in verified on Windows only as far as the one-time code
+- [ ] The owner tries first run on her Mac: sign in, make her copy, publish one change
 - [ ] MCP server tiers 1–3; signing; handoff
 
 ## Needed from the owner
