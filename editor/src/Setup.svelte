@@ -127,13 +127,13 @@
         <p>
           <button type="button" class="primary" disabled={!c.canPublish || !!working} onclick={() => connect(c.repo)}>Use {c.repo}</button>
           {#if !c.canPublish}<span class="hint"> You can read this one but not publish to it.</span>
-          {:else if c === ownCopy}<span class="hint"> Your own copy of the shop.</span>{/if}
+          {:else if c === ownCopy || c.isFork}<span class="hint"> Your own copy of the shop.</span>{/if}
         </p>
       {/each}
       {#if !ownCopy}
         <p>
           <button type="button" class={candidates.some((c) => c.canPublish) ? '' : 'primary'} disabled={!!working} onclick={makeCopy}>Make my own copy of the shop</button>
-          <span class="hint"> Creates {status.login}/thedivinevine.org on GitHub, which you own.</span>
+          <span class="hint"> Creates a copy on your GitHub account, which you own.</span>
         </p>
       {/if}
     {/if}

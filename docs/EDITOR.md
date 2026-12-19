@@ -114,6 +114,22 @@ How it is built (`editor/src-tauri/src/github.rs`):
 - **After a save** the app asks GitHub every 15 seconds how the publish is going and says, in plain
   words, when the change is live, or which step stopped it.
 
+**To try on a real account** (none of this has been run against GitHub):
+
+1. Sign in from the app with a one-time code, through to "Signed in to GitHub as …". Note how many
+   browser tabs open: the app opens the page itself, and `gh` is not expected to, but if it does there
+   will be two.
+2. "Make my own copy of the shop", including on an account that already has a repository named
+   `thedivinevine.org` (GitHub then gives the copy another name; the app looks the copy up rather
+   than assuming the name).
+3. **Whether a new copy's publish checks really run.** The app switches Actions on through GitHub's
+   settings API and "Check setup" reads the same setting. A new fork may still show a one-time
+   "I understand my workflows, go ahead and enable them" button on its Actions tab, which no API is
+   known to press. If so, "Check setup" would say "Switched on" for a copy that publishes nothing,
+   and that line needs a better test (for example, whether the workflow has ever run).
+4. Publish one change and watch the follower report it; then "Check setup".
+5. All of it on a Mac, including the "Install Git" button on a Mac without Git.
+
 For trying this without touching the sign-ins a computer already has, set `VINE_EDITOR_GH_CONFIG` to
 an empty folder: `gh` keeps its sign-in there instead. `VINE_EDITOR_UPSTREAM` stands in for the
 developer's repository when trying site updates in test mode.

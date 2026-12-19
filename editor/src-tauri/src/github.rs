@@ -244,7 +244,12 @@ impl SignIn {
         }
     }
 
-    pub fn cancel(mut self) {
+}
+
+/// However a waiting sign-in ends (finished, cancelled, replaced by a new one, or
+/// the app closing), its `gh` process ends with it.
+impl Drop for SignIn {
+    fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -271,14 +276,30 @@ pub fn open_device_page() -> Result<()> {
 
 // ── The owner's copy of the shop ────────────────────────────────────────────
 
+/// This person's own copy (fork) of `upstream`, as "owner/name", if they have one.
+pub fn find_fork(gh_path: &Path, upstream: &str, login: &str) -> Option<String> {
+    let forks = gh(gh_path, &["api", "--paginate", &format!("repos/{upstream}/forks?per_page=100"), "--jq", ".[] | [.owner.login, .full_name] | @tsv"]).ok()?;
+    pick_fork(&forks, login)
+}
+
+/// One "owner<TAB>owner/name" line per copy; the one that belongs to `login`.
+fn pick_fork(forks: &str, login: &str) -> Option<String> {
+    forks.lines().find_map(|l| {
+        let (owner, full) = l.split_once('\t')?;
+        owner.eq_ignore_ascii_case(login).then(|| full.trim().to_string())
+    })
+}
+
 /// Makes the signed-in person's own copy (fork) of `upstream` and waits until
 /// GitHub has finished creating it. Returns "owner/name".
-pub fn create_fork(gh_path: &Path, upstream: &str, login: &str, name: &str) -> Result<String> {
+pub fn create_fork(gh_path: &Path, upstream: &str, login: &str) -> Result<String> {
     gh(gh_path, &["repo", "fork", upstream, "--clone=false", "--default-branch-only"])
         .map_err(|e| GitError(format!("Your copy of the shop could not be made. {e}")))?;
-    let fork = format!("{login}/{name}");
+    // The copy is normally called {login}/{name}, but GitHub picks another name
+    // when the account already has a repository called that, so ask which
+    // repository is this person's copy instead of assuming.
     for _ in 0..20 {
-        if gh(gh_path, &["repo", "view", &fork, "--json", "name"]).is_ok() {
+        if let Some(fork) = find_fork(gh_path, upstream, login) {
             // A new copy starts with its publish checks switched off. This may be
             // refused on some accounts; "Check setup" reports the result either way.
             let _ = gh(gh_path, &["api", "--method", "PUT", &format!("repos/{fork}/actions/permissions"), "-F", "enabled=true", "-f", "allowed_actions=all"]);
@@ -456,6 +477,14 @@ mod tests {
         assert_eq!(find_code("! First copy your one-time code: 1A2B-C3D4").as_deref(), Some("1A2B-C3D4"));
         assert_eq!(find_code("Open this URL to continue in your web browser: https://github.com/login/device"), None);
         assert_eq!(find_code("code: 1a2b-c3d4"), None);
+    }
+
+    #[test]
+    fn finds_this_persons_copy_whatever_it_is_called() {
+        let forks = "someone\tsomeone/thedivinevine.org\nSister\tSister/thedivinevine.org-1\n";
+        assert_eq!(pick_fork(forks, "sister").as_deref(), Some("Sister/thedivinevine.org-1"));
+        assert_eq!(pick_fork(forks, "nobody"), None);
+        assert_eq!(pick_fork("", "sister"), None);
     }
 
     #[test]

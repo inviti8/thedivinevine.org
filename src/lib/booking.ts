@@ -26,6 +26,9 @@ export const findType = (slug: unknown): ConsultationType | null =>
 /** Stripe keeps a Checkout page open for at least 30 minutes, so a paid hold lasts at least that long. */
 export const checkoutMinutes = () => Math.max(config.holdMinutes, 30);
 
+/** The gap the database enforces around a new booking (the same one the calendar shows). */
+export const bookingGapMs = () => config.bufferMin * 60_000;
+
 // ── Links ───────────────────────────────────────────────────────────────────
 
 /** The link to a booking's page. Whoever holds it can act as that side, so it only ever goes out by email. */
@@ -153,7 +156,7 @@ export async function act(
       if (newStart === before.start) return { ok: true, booking: before };
       const taken = { ok: false, error: 'That time has just been taken. Please choose another.' } as const;
       if (!(await slotIsOpen(env, type, newStart, now, id))) return taken;
-      if (!(await moveBooking(env.db, id, newStart, newStart + type.durationMin * 60_000, now))) return taken;
+      if (!(await moveBooking(env.db, id, newStart, newStart + type.durationMin * 60_000, now, bookingGapMs()))) return taken;
       const after = await fresh(env, id);
       if (after.ok) await notify(env, after.booking, (m) => mail.sendMoved(m, before.start));
       return after;
@@ -183,7 +186,8 @@ export async function completeBooking(env: ServerEnv, session: Stripe.Checkout.S
       paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null,
       amountCents: session.amount_total ?? 0,
     },
-    now
+    now,
+    bookingGapMs()
   );
   if (result === 'missing') console.error(`[booking ${id}] paid session ${session.id} has no booking row`);
   if (result !== 'confirmed' && result !== 'slot-lost') return null;

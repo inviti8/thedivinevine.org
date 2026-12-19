@@ -51,6 +51,19 @@ const fromRow = (r: Row): Booking => ({
 });
 
 const ACTIVE = `('held', 'pending', 'confirmed')`;
+
+/**
+ * "No other active booking overlaps this time", as part of the statement that
+ * takes the time. A check made beforehand is not enough: two requests arriving
+ * together would both pass it. SQLite runs one statement at a time, so putting
+ * the test inside the write means only the first of them can succeed.
+ * Binds, in order: the id to leave out (or ''), the end plus the gap, the start minus the gap.
+ */
+const NO_OVERLAP = `NOT EXISTS (
+  SELECT 1 FROM bookings other
+  WHERE other.id != ? AND other.status IN ${ACTIVE} AND other.start_utc < ? AND other.end_utc > ?
+)`;
+const overlapBinds = (exceptId: string, start: number, end: number, gapMs: number) => [exceptId, iso(end + gapMs), iso(start - gapMs)];
 const isConflict = (err: unknown) => err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 
 export const newBookingId = () => `bk_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
@@ -112,20 +125,26 @@ export interface NewBooking {
   holdExpiresAt?: number | null;
 }
 
-/** False when someone else took that start time first (the table's own guard). */
-export async function insertBooking(db: Db, b: NewBooking): Promise<boolean> {
+/**
+ * Takes a time. False when an active booking already overlaps it, counting
+ * `gapMs` of clear time on each side. Call expireStale first, so a hold that has
+ * run out doesn't count.
+ */
+export async function insertBooking(db: Db, b: NewBooking, gapMs: number): Promise<boolean> {
   try {
-    await db
+    const res = await db
       .prepare(
         `INSERT INTO bookings (id, type_slug, start_utc, end_utc, status, name, email, phone, notes, client_tz, hold_expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE ${NO_OVERLAP}`
       )
       .bind(
         b.id, b.typeSlug, iso(b.start), iso(b.end), b.status, b.name, b.email, b.phone || null, b.notes || null,
-        b.clientTz || null, b.holdExpiresAt ? iso(b.holdExpiresAt) : null
+        b.clientTz || null, b.holdExpiresAt ? iso(b.holdExpiresAt) : null,
+        ...overlapBinds('', b.start, b.end, gapMs)
       )
       .run();
-    return true;
+    return res.meta.changes === 1;
   } catch (err) {
     if (isConflict(err)) return false;
     throw err;
@@ -160,7 +179,8 @@ export async function confirmPaid(
   db: Db,
   id: string,
   p: { stripeSessionId: string; paymentIntentId: string | null; amountCents: number },
-  now: number
+  now: number,
+  gapMs: number
 ): Promise<PaidResult> {
   const before = await getBooking(db, id);
   if (!before) return 'missing';
@@ -178,17 +198,20 @@ export async function confirmPaid(
   };
 
   if (before.status !== 'held' && before.status !== 'expired') return lost();
-  if (before.status === 'expired' && (await activeIntervals(db, before.start, before.end)).length) return lost();
   try {
+    // A live hold already owns its time, so it is confirmed without another look (the gap setting may
+    // have changed since it was taken). A hold that ran out only gets its time back if nobody took it since.
     const res = await db
       .prepare(
         `UPDATE bookings SET status = 'confirmed', stripe_session_id = ?, stripe_payment_intent = ?, amount_cents = ?,
                 hold_expires_at = NULL, updated_at = ?
-         WHERE id = ? AND status IN ('held', 'expired')`
+         WHERE id = ? AND (status = 'held' OR (status = 'expired' AND ${NO_OVERLAP}))`
       )
-      .bind(p.stripeSessionId, p.paymentIntentId, p.amountCents, iso(now), id)
+      .bind(p.stripeSessionId, p.paymentIntentId, p.amountCents, iso(now), id, ...overlapBinds(id, before.start, before.end, gapMs))
       .run();
-    return res.meta.changes === 1 ? 'confirmed' : 'already';
+    if (res.meta.changes === 1) return 'confirmed';
+    // Nothing changed: either another delivery of the same payment got here first, or the time is gone.
+    return (await getBooking(db, id))?.status === 'confirmed' ? 'already' : lost();
   } catch (err) {
     if (isConflict(err)) return lost();
     throw err;
@@ -209,15 +232,15 @@ export const decideRequest = (db: Db, id: string, answer: 'confirmed' | 'decline
 
 export const cancelBooking = (db: Db, id: string, now: number) => move(db, id, ['pending', 'confirmed'], 'cancelled', now);
 
-/** Moves a booking to a new time. False when that start time has just been taken. */
-export async function moveBooking(db: Db, id: string, start: number, end: number, now: number): Promise<boolean> {
+/** Moves a booking to a new time. False when an active booking overlaps it (see insertBooking). */
+export async function moveBooking(db: Db, id: string, start: number, end: number, now: number, gapMs: number): Promise<boolean> {
   try {
     const res = await db
       .prepare(
         `UPDATE bookings SET start_utc = ?, end_utc = ?, sequence = sequence + 1, reminder_sent_at = NULL, updated_at = ?
-         WHERE id = ? AND status IN ('pending', 'confirmed')`
+         WHERE id = ? AND status IN ('pending', 'confirmed') AND ${NO_OVERLAP}`
       )
-      .bind(iso(start), iso(end), iso(now), id)
+      .bind(iso(start), iso(end), iso(now), id, ...overlapBinds(id, start, end, gapMs))
       .run();
     return res.meta.changes === 1;
   } catch (err) {

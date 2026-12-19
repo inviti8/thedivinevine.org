@@ -3,7 +3,7 @@
 //   request type: saves it as pending, emails both sides, answers { requested: true }
 import type { APIRoute } from 'astro';
 import { z } from 'astro/zod';
-import { announceRequest, checkoutMinutes, findType, slotIsOpen } from '~/lib/booking';
+import { announceRequest, bookingGapMs, checkoutMinutes, findType, slotIsOpen } from '~/lib/booking';
 import { activeCountFor, getBooking, insertBooking, newBookingId, releaseHold, setBookingSession } from '~/lib/bookings';
 import { getEnv } from '~/lib/env';
 import { clientIp, emailField, isBot, TOO_MANY, withinRateLimit } from '~/lib/forms';
@@ -64,11 +64,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const id = newBookingId();
   const paid = type.mode === 'paid';
   const holdMs = checkoutMinutes() * 60_000;
-  const saved = await insertBooking(env.db, {
-    id, typeSlug: type.slug, start, end, name, email, phone, notes, clientTz,
-    status: paid ? 'held' : 'pending',
-    holdExpiresAt: paid ? now + holdMs : null,
-  });
+  // The insert re-checks for an overlap itself, so two requests that both passed slotIsOpen can't both get the time.
+  const saved = await insertBooking(
+    env.db,
+    {
+      id, typeSlug: type.slug, start, end, name, email, phone, notes, clientTz,
+      status: paid ? 'held' : 'pending',
+      holdExpiresAt: paid ? now + holdMs : null,
+    },
+    bookingGapMs()
+  );
   if (!saved) return Response.json({ error: TAKEN }, { status: 409 });
 
   if (!paid) {

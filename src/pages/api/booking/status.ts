@@ -18,10 +18,16 @@ export const GET: APIRoute = async ({ url, locals }) => {
 
   let processing = false;
   if ((booking.status === 'held' || booking.status === 'expired') && booking.amountCents === null && env.stripeSecretKey) {
-    const session = await getStripe(env).checkout.sessions.retrieve(sessionId);
-    await completeBooking(env, session);
-    booking = (await getBookingBySession(env.db, sessionId))!;
-    processing = booking.status === 'held' && session.status === 'complete';
+    try {
+      const session = await getStripe(env).checkout.sessions.retrieve(sessionId);
+      await completeBooking(env, session);
+      booking = (await getBookingBySession(env.db, sessionId))!;
+      processing = booking.status === 'held' && session.status === 'complete';
+    } catch (err) {
+      // Stripe can't be asked right now. The webhook will still confirm the booking; say so rather than fail.
+      console.error(`[booking ${booking.id}] could not ask Stripe about ${sessionId}:`, err);
+      processing = booking.status === 'held';
+    }
   }
 
   const status =

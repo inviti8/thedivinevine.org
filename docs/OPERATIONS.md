@@ -109,7 +109,7 @@ once before launch (EDITOR.md §11, handoff).
 |---|---|
 | `not set` | `OWNER_ICS_URL` has no value. Only the weekly hours and existing bookings limit what is offered. |
 | `ok` | The calendar was read the last time it was needed. |
-| `failing` | The last attempt to read it failed. The server keeps using its last good copy for up to 24 hours; after that the calendar's events stop blocking times until it can be read again. Look for `[booking] the owner calendar feed could not be read` in `fly logs`. The usual cause is that the calendar was un-shared or its link changed: share it again and set the new link with `fly secrets set OWNER_ICS_URL=…`. |
+| `failing` | The last attempt to read it failed. The server keeps using its last good copy for up to 24 hours; after that the calendar's events stop blocking times until it can be read again. The copy is kept in memory only, so **a restart or a deploy loses it**: if the calendar can't be read straight after one, its events stop blocking times at once. Look for `[booking] the owner calendar feed could not be read` in `fly logs`. The usual cause is that the calendar was un-shared or its link changed: share it again and set the new link with `fly secrets set OWNER_ICS_URL=…`. |
 
 ### Things that need a person
 
@@ -117,6 +117,10 @@ once before launch (EDITOR.md §11, handoff).
   payment in Stripe.
 - **"Action needed: paid booking … has no time slot".** Someone paid after their 30-minute hold ran out and
   the time had been taken. They have no booking. Arrange a new time by email or refund them.
+- **Bookings stay open when the calendar can't be read.** This is a choice, not an accident: the
+  alternative is to stop taking bookings whenever iCloud is slow. The cost is that a time the owner has
+  blocked could be booked while the calendar is unreadable. **[OPEN]** for the owner: keep it this way, or
+  pause paid bookings while `calendar` is `failing`.
 - **Blocking a day without the calendar.** Add a row to the `blocked_dates` table (date as `YYYY-MM-DD`
   in the booking time zone). There is no screen for this yet.
 

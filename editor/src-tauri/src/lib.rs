@@ -201,7 +201,8 @@ fn candidates(app: AppHandle) -> CmdResult<Vec<Candidate>> {
     let gh = tool(&app, "gh").ok_or("The GitHub tool (gh) is not installed.")?;
     let login = gh_login(&gh).ok_or("Not signed in to GitHub yet.")?;
     let mut found = Vec::new();
-    for repo in [format!("{login}/{REPO_NAME}"), UPSTREAM.to_string()] {
+    let own = github::find_fork(&gh, UPSTREAM, &login).unwrap_or_else(|| format!("{login}/{REPO_NAME}"));
+    for repo in [own, UPSTREAM.to_string()] {
         if found.iter().any(|c: &Candidate| c.repo.eq_ignore_ascii_case(&repo)) {
             continue;
         }
@@ -284,9 +285,8 @@ fn install_git() -> CmdResult<()> {
 #[tauri::command(async)]
 fn sign_in_start(app: AppHandle, pending: State<PendingSignIn>) -> CmdResult<String> {
     let gh = tool(&app, "gh").ok_or("The GitHub tool (gh) is not installed.")?;
-    if let Some(old) = pending.0.lock().map_err(text)?.take() {
-        old.cancel();
-    }
+    // Dropping a waiting sign-in ends its gh process.
+    pending.0.lock().map_err(text)?.take();
     let test_config = std::env::var_os(git::GH_CONFIG_VAR).is_some_and(|v| !v.is_empty());
     let (sign_in, code) = SignIn::start(&gh, test_config).map_err(text)?;
     *pending.0.lock().map_err(text)? = Some(sign_in);
@@ -321,9 +321,7 @@ fn sign_in_finish(app: AppHandle, pending: State<PendingSignIn>) -> CmdResult<St
 
 #[tauri::command(async)]
 fn sign_in_cancel(pending: State<PendingSignIn>) -> CmdResult<()> {
-    if let Some(sign_in) = pending.0.lock().map_err(text)?.take() {
-        sign_in.cancel();
-    }
+    pending.0.lock().map_err(text)?.take();
     Ok(())
 }
 
@@ -333,7 +331,7 @@ fn create_fork(app: AppHandle, busy: State<Busy>) -> CmdResult<String> {
     let _one = busy.0.lock().map_err(text)?;
     let gh = tool(&app, "gh").ok_or("The GitHub tool (gh) is not installed.")?;
     let login = gh_login(&gh).ok_or("Not signed in to GitHub yet.")?;
-    github::create_fork(&gh, UPSTREAM, &login, REPO_NAME).map_err(text)
+    github::create_fork(&gh, UPSTREAM, &login).map_err(text)
 }
 
 /// The "Check setup" report: everything about this computer's and the
@@ -451,6 +449,14 @@ pub fn run() {
             update_check, update_install,
             install_gh, install_git, sign_in_start, sign_in_finish, sign_in_cancel, create_fork, check_setup, deploy_status
         ])
-        .run(tauri::generate_context!())
-        .expect("the editor could not start");
+        .build(tauri::generate_context!())
+        .expect("the editor could not start")
+        .run(|app, event| {
+            // Closing the app while GitHub is waiting for a code: end that gh process too.
+            if let tauri::RunEvent::Exit = event {
+                if let Ok(mut waiting) = app.state::<PendingSignIn>().0.lock() {
+                    waiting.take();
+                }
+            }
+        });
 }
