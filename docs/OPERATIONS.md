@@ -124,3 +124,43 @@ once before launch (EDITOR.md §11, handoff).
 - **Blocking a day without the calendar.** Add a row to the `blocked_dates` table (date as `YYYY-MM-DD`
   in the booking time zone). There is no screen for this yet.
 
+## Site updates (the owner's copy)
+
+The owner's shop is her own copy (fork) of the developer's repository. Her copy owns the content; the
+developer's repository is where the site's code is improved. See [EDITOR.md](EDITOR.md) §6.
+
+### How an update is installed
+
+- The editor app looks at the developer's repository each time it starts. If there is something new it
+  shows "A site update is available" with the list of changes.
+- **Install update** merges those changes into her copy and publishes. Everything under
+  `src/content`, `src/data` and `public/images` stays exactly as it is in her copy, whatever the update
+  did to those folders.
+- The update then goes through the same checks as any publish. If the checks fail, the site keeps
+  showing the previous version.
+- Database changes apply themselves when the new version starts.
+- "Undo last change" does not undo a site update.
+
+### "This update changes files that were also changed in this shop's copy"
+
+The update was **not** installed and nothing changed. It means a file outside the content folders was
+edited in her copy as well as by the developer (for example, a code fix made directly on her copy).
+
+1. The message lists the files. Nothing needs doing straight away: the shop keeps working without the update.
+2. Fixing it means deciding, file by file, which side's change to keep. That is a job for the developer,
+   or for Claude Code working on her copy: merge the developer's `main` by hand, keep her content, run
+   `npm run check`, `npm test` and `npm run build`, and push.
+
+### After an update, the publish fails
+
+Her content is checked against the updated site's rules. If an update tightens a rule (say, a new
+required field on products), content that was fine before can fail the check. The site stays on the
+previous version. "Check setup" in the app shows which step stopped; the fix is to bring the content in
+line with the new rule in the app and publish again, or to go back by reverting the update's merge commit.
+
+### Not built yet
+
+- A database backup taken automatically before an update (EDITOR.md §8). Until then, the nightly backup
+  is the fallback.
+- A way for an update to say that it needs a new secret before it is installed.
+

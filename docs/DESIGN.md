@@ -167,15 +167,15 @@ export const scene = {
 };
 ```
 
-- The host listens for `astro:after-swap`, matches the route (prefix match, so `/shop/[slug]` inherits `/shop`) and crossfades to the requested clip.
+- The host listens for `astro:page-load` (which also fires on the first page, once its elements exist), matches the route (so `/shop/[slug]` inherits `/shop`; the longest matching address wins; `/` covers only the home page) and crossfades to the requested clip.
 - The same interface works for SkelForm (animation name plus blend).
-- One-shot clips can return to `defaultState` when they finish.
+- One-shot clips can return to `defaultState` when they finish. (Not built: every clip loops for now.)
 - Pages can also fire events (e.g. `art:trigger` on add-to-cart) for small reactions later.
 
 Behavior:
 
 - **Anchors**: art can pin to viewport regions or track DOM elements (e.g. `[data-art-anchor="hero"]`).
-- **Degradation**: `prefers-reduced-motion`, no WebGL, or a low-power device all fall back to a static poster or baked video.
+- **Degradation**: with `prefers-reduced-motion`, data saving switched on, or a device with two processor cores or fewer, the layer draws one still frame per page instead of animating, and art keeps to a fixed place on the screen rather than following page elements. Without WebGL the layer stays off and the site is simply without it. (A baked video fallback is not built.)
 - The animation pauses when the tab is hidden.
 - **Budgets**: ≤ ~2 MB compressed per scene (Draco/Meshopt for GLB, KTX2 textures); target 60 fps on mid-range phones; DPR capped at 2.
 
@@ -188,6 +188,17 @@ No sample art is available yet, so the layer ships with stubs. It is wired end-t
 - **`GltfAdapter`** is implemented (it is standard Three.js), but nothing references a `.glb` until art arrives.
 - **`SkelformAdapter`** is an interface-only stub that logs "not yet supported". It will be implemented once a sample `.skf` is available to validate the format.
 - The art layer can be switched off in the scene config (`enabled: false`).
+
+**Built 2026-12-19** in `src/art/` (`types.ts`, `scene.ts`, `routes.ts`, `host.ts`, `placeholder.ts`, `gltf.ts`,
+`skelform.ts`) and `src/components/ArtLayer.svelte`.
+
+- Three.js is the one new dependency. It is fetched only after the page is usable and only when the
+  layer is on: about 170 KB compressed, in its own file, on the first visit.
+- Coordinates given to adapters: y runs from -1 (bottom of the screen) to +1 (top); x from -aspect to +aspect.
+- The canvas sits above the page and the navigation bar, and below the cart drawer.
+- Checked in a desktop browser: the canvas and its animation carry on across page changes, each page's
+  state is applied, reduced motion draws exactly one frame per page, and clicks pass through.
+- **Not checked**: frame rate and battery use on a real phone; `GltfAdapter` with a real file.
 
 Risks:
 

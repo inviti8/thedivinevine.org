@@ -284,8 +284,19 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
 ## 12. Open questions
 
 5. **Where the content checks run for Claude.** The form rules are TypeScript (shared with the site),
-   but the MCP server is planned as the Rust binary. Either the server asks the open app to do the
-   work, or the rules get a second home. Decide at step 7.
+   but the MCP server is planned as the Rust binary. Decide before step 7 is started. The options:
+
+   | | How | For | Against |
+   |---|---|---|---|
+   | **A** | The server passes each content tool to the running app, whose window runs the same form code. If the app isn't open, the server opens it. | One set of rules. Claude's changes take exactly the path a form save takes. The app has to be open anyway for the confirmation dialogs of tiers 2 and 3 and for the record of actions. | Needs a local channel between the two processes. The app must be running while Claude works. |
+   | **B** | Write the rules a second time in Rust. | The server stands alone. | Two copies that will drift apart; every rule change is made twice. This is what §3 "Validation" set out to avoid. |
+   | **C** | Run the shared rules inside the Rust binary with an embedded JavaScript engine. | One set of rules; the server stands alone. | A new, sizeable dependency, and it is unproven that the schema library runs correctly in such an engine. |
+   | **D** | Write the MCP server in TypeScript and ship it as a Claude desktop extension, if those turn out to bring their own Node. | One set of rules, no second copy. | Depends on the unanswered question in §8 "Connecting Claude". Server actions would still need the app for their dialogs, so there would be two programs to keep in step. |
+   | **E** | No check before saving; the publish checks reject bad content. | Nothing to build. | Claude learns of a mistake minutes later, from a failed publish, and the bad change is already in the shop's history. |
+
+   **Recommendation: A.** It is the only option where "every tool goes through the same code as the
+   app's own screens" (§8) stays literally true, and its one real cost, that the app must be open, is
+   already required by the guard rails. E remains as the backstop it already is.
 
 1. What an app-limited Fly token allows (§8).
 2. Her GitHub account name, and whether the existing fork is the one to keep.

@@ -91,9 +91,11 @@ Nothing is deployed yet, so this is a code change, not a migration of live data.
 
 ## E. Art layer (DESIGN.md §5)
 
-- [ ] Persistent canvas host (`transition:persist`), `ArtAdapter` interface, `PlaceholderAdapter`
-- [ ] Per-view triggers on `astro:after-swap`; `GltfAdapter`; SkelForm stub
-- [ ] Reduced-motion / no-WebGL fallback, hidden-tab pause, DPR cap, perf check on a phone
+- [x] Persistent canvas host (`transition:persist`), `ArtAdapter` interface, `PlaceholderAdapter`
+- [x] Per-view triggers on `astro:page-load`; `GltfAdapter` (written, not run with a real file); SkelForm stub
+- [x] Reduced-motion / no-WebGL fallback, hidden-tab pause, DPR cap
+- [ ] Performance check on a real phone (frame rate, battery, whether the stars get in the way of reading)
+- [ ] Real art: a `.glb` to try `GltfAdapter` with; a sample `.skf` before the SkelForm adapter is written
 
 ## F. Launch (DESIGN.md §11.6)
 

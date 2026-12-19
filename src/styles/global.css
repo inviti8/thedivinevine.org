@@ -155,6 +155,20 @@ a:hover { color: var(--color-gilt-bright); }
 
 .field::placeholder { color: var(--color-parchment-dim); opacity: 0.6; }
 
+/* The art layer's canvas (ArtLayer.svelte): over everything, in the way of nothing. */
+.art-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.art-layer.shown { opacity: 1; }
+@media print { .art-layer { display: none; } }
+
 /* Booking calendar (SlotPicker.svelte): month arrows, day cells, time buttons, zone menu. */
 .cal-nav {
   padding: 0.25rem 0.75rem;
@@ -198,6 +212,8 @@ a:hover { color: var(--color-gilt-bright); }
   background: var(--color-night);
   color: var(--color-parchment);
   border: 1px solid color-mix(in srgb, var(--color-gilt) 60%, transparent);
-  padding: 0.2rem 0.4rem;
+  /* Tall enough to tap, and 16px so iPhones don't zoom the page when it is opened. */
+  padding: 0.5rem 0.4rem;
+  font-size: 1rem;
 }
 }
