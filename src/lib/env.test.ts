@@ -9,8 +9,8 @@ describe('parseEnv', () => {
     expect(env).toMatchObject({
       siteUrl: 'http://localhost:4321',
       stripeSecretKey: null,
-      mailtrapApiToken: null,
-      emailFrom: 'hello@thedivinevine.org',
+      forwardEmailPassword: null,
+      emailFrom: 'orders@thedivinevine.org',
       ownerIcsUrls: [],
       debug: true,
     });

@@ -171,7 +171,9 @@ Payments use Stripe in **test mode**: fake cards, no real money. The site refuse
    and any ZIP code.
 
 The thank-you page shows the order summary. Emails aren't sent locally: the terminal running `npm run dev` prints
-an `[email:debug]` line for each one instead. To look at stored orders:
+an `[email:debug]` line for each one instead. To send real emails from your computer, set `FORWARD_EMAIL_PASSWORD`,
+`OWNER_EMAIL` and `DEBUG=false` in `.dev.vars` (see the notes in `.dev.vars.example`) and restart `npm run dev`.
+To look at stored orders:
 
 ```bash
 npx wrangler d1 execute thedivinevine --local --command "SELECT id, status, total_cents, email FROM orders"

@@ -9,7 +9,7 @@ export interface RuntimeEnv {
   PUBLIC_SITE_URL?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
-  MAILTRAP_API_TOKEN?: string;
+  FORWARD_EMAIL_PASSWORD?: string;
   EMAIL_FROM?: string;
   OWNER_EMAIL?: string;
   OWNER_ICS_URL?: string;
@@ -22,7 +22,8 @@ export interface ServerEnv {
   siteUrl: string;
   stripeSecretKey: string | null;
   stripeWebhookSecret: string | null;
-  mailtrapApiToken: string | null;
+  /** Generated Forward Email password for the `emailFrom` mailbox. */
+  forwardEmailPassword: string | null;
   emailFrom: string;
   ownerEmail: string | null;
   ownerIcsUrls: string[];
@@ -58,8 +59,8 @@ export function parseEnv(raw: RuntimeEnv, { dev }: { dev: boolean }): ServerEnv 
     siteUrl: (blank(raw.PUBLIC_SITE_URL) ?? (dev ? 'http://localhost:4321' : 'https://thedivinevine.org')).replace(/\/$/, ''),
     stripeSecretKey,
     stripeWebhookSecret: blank(raw.STRIPE_WEBHOOK_SECRET),
-    mailtrapApiToken: blank(raw.MAILTRAP_API_TOKEN),
-    emailFrom: blank(raw.EMAIL_FROM) ?? 'hello@thedivinevine.org',
+    forwardEmailPassword: blank(raw.FORWARD_EMAIL_PASSWORD),
+    emailFrom: blank(raw.EMAIL_FROM) ?? 'orders@thedivinevine.org',
     ownerEmail: blank(raw.OWNER_EMAIL),
     ownerIcsUrls: (raw.OWNER_ICS_URL ?? '')
       .split(',')

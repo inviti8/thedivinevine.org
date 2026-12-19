@@ -48,7 +48,6 @@ export async function sendOrderEmails(
       sendEmail(env, {
         to: order.email,
         subject: `Your Divine Vine order #${ref}`,
-        category: 'order',
         html: emailLayout({
           heading: 'Thank you for your order',
           preheader: `Order #${ref} is confirmed.`,
@@ -72,7 +71,6 @@ ${addressBlock(order.shippingName, order.shippingAddress)}
         to: env.ownerEmail,
         replyTo: order.email ?? undefined,
         subject: `New order #${ref} — ${usd(order.totalCents ?? 0)}${extra.livemode ? '' : ' (test)'}`,
-        category: 'order',
         html: emailLayout({
           heading: 'New order',
           preheader: `${order.lines.length} item(s), ${usd(order.totalCents ?? 0)}`,

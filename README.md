@@ -11,7 +11,7 @@ Astro 5 + Svelte 5 + Tailwind v4 on Cloudflare Pages.
 
 ```bash
 npm install
-cp .dev.vars.example .dev.vars   # optional: local secrets (Stripe test key, Mailtrap, …)
+cp .dev.vars.example .dev.vars   # optional: local secrets (Stripe test key, Forward Email, …)
 npm run dev        # applies local DB migrations, then http://localhost:4321
 npm test           # unit tests (vitest)
 npm run check      # type-check (astro check)

@@ -18,7 +18,8 @@ Last updated: 2026-10-30.
 - [x] `npm run dev` applies local migrations first (`scripts/db-migrate.mjs`)
 - [x] `src/lib/env.ts`: typed runtime settings, with a guard that refuses non-`sk_test_` keys in dev/DEBUG
 - [x] `src/lib/tokens.ts`: purpose-bound HMAC signed links with optional expiry (WebCrypto)
-- [x] `src/lib/email.ts`: Mailtrap HTTP sender (reply-to, `.ics` attachments, DEBUG log bypass) + `esc()`
+- [x] `src/lib/email.ts`: HTTP sender (reply-to, `.ics` attachments, DEBUG log bypass) + `esc()`; moved from
+  Mailtrap to Forward Email on 2026-12-18
 - [x] `GET /api/health` (Worker + settings + D1)
 - [x] Vitest unit tests (`npm test`)
 
@@ -63,7 +64,7 @@ Last updated: 2026-10-30.
 ## F. Launch (DESIGN.md §11.6)
 
 - [ ] Cloudflare Pages project + D1 (`wrangler d1 create`, real `database_id`, `npm run db:migrate:remote`)
-- [ ] Secrets in Pages; Email Routing aliases; Mailtrap sending domain (DKIM, merged SPF, DMARC)
+- [ ] Secrets in Pages; Forward Email aliases and outbound approval (DKIM, Return-Path, DMARC)
 - [ ] Stripe live account + webhook endpoint (`/api/webhook`, the four `checkout.session.*` events) and a
   restricted live key
 - [ ] SEO/OG images, legal page review, real products and photos

@@ -4,7 +4,7 @@ Status: **Draft v2** (2026-09-27). Built up by back-and-forth; items marked **[O
 
 An herbal-remedy storefront with consultation booking. Three primary views — **Landing**, **Shop**, **Booking** — with a persistent custom animated art layer rendered over the pages.
 
-Guiding preference: **minimize third-party dependencies**. Own the data (D1), and reuse the providers already used elsewhere (Stripe, Mailtrap, Cloudflare).
+Guiding preference: **minimize third-party dependencies**. Own the data (D1), and reuse the providers already used elsewhere (Stripe, Cloudflare, Forward Email).
 
 ## 1. Reference sources
 
@@ -31,7 +31,7 @@ The flow is wired end-to-end but not production-ready:
 ### What heavymeta actually has for email
 
 - Heavymeta has **outbound transactional email only** (Mailtrap). There is no forwarding or inbound code.
-- Forwarding is handled with **Cloudflare Email Routing** (DNS config, no code), as planned in `vapor-merch/BUSINESS_TASKS.md`. See §8.
+- Forwarding and mailboxes are handled by **Forward Email** (forwardemail.net; DNS config, no code). See §8.
 
 ## 2. Stack
 
@@ -45,7 +45,7 @@ Mirrors pernicious-remedies:
 - **D1** (SQLite) for orders, Stripe event dedupe, bookings and newsletter subscribers.
 - A small separate **Cron Worker** sharing D1 (§7).
 - **Three.js** for the art layer (§5).
-- **Mailtrap** (HTTP API via `fetch`) for transactional email (§8).
+- **Forward Email** (HTTP API via `fetch`) for transactional email (§8).
 
 ### Content layout
 
@@ -354,13 +354,17 @@ Cloudflare Pages has no scheduled handlers, so a tiny separate Worker (`workers/
 
 ## 8. Email
 
-- **Forwarding (inbound)**:
-  - Cloudflare Email Routing (free) for `hello@`, `orders@`, `bookings@`, `privacy@` → owner's inbox.
-  - DNS-only (MX + SPF records in Cloudflare); no code.
+One provider, **Forward Email** (forwardemail.net, paid individual plan), handles both directions.
+
+- **Inbound (forwarding and mailboxes)**:
+  - Aliases for `hello@`, `orders@`, `bookings@`, `privacy@`. `orders@` is a dedicated mailbox.
+  - DNS-only; no code.
   - Document the aliases in the README.
-- **Transactional (outbound): Mailtrap**, the same provider as heavymeta, to keep accounts consolidated.
-  - Add `thedivinevine.org` as a sending domain in the existing Mailtrap account.
-  - Workers can't use the Python SDK, so `lib/email.ts` calls Mailtrap's HTTP send API with `fetch` and supports attachments (for `.ics`).
+- **Transactional (outbound)**:
+  - `lib/email.ts` posts a Nodemailer-style message to `https://api.forwardemail.net/v1/emails` with `fetch`, and supports attachments (for `.ics`).
+  - It signs in as the sending mailbox (`EMAIL_FROM`, default `orders@`, plus that mailbox's generated password), not with the account-wide API token.
+  - Outbound sending must be approved for the domain in Forward Email (needs DKIM, Return-Path and DMARC to verify).
+  - The daily limit starts at 300 emails and grows with clean sending history.
   - Port heavymeta's structure:
     - one function per message;
     - a `DEBUG` bypass that logs instead of sending;
@@ -377,7 +381,7 @@ Cloudflare Pages has no scheduled handlers, so a tiny separate Worker (`workers/
     | Booking: new request / confirmed / cancelled | Owner |
     | Newsletter confirm (double opt-in) | Subscriber |
 
-  - DNS: Mailtrap DKIM ×2, SPF (`include:_spf.mailtrap.io`, merged with Email Routing's SPF into one record), DMARC.
+  - DNS: the MX, SPF, DKIM, Return-Path and DMARC records Forward Email lists for the domain.
 
 ### Newsletter
 
@@ -389,8 +393,8 @@ Cloudflare Pages has no scheduled handlers, so a tiny separate Worker (`workers/
   - dedupe;
   - owner alert.
 - `subscribers(email UNIQUE, status: pending|confirmed|unsubscribed, created_at, confirmed_at)`. Confirm and unsubscribe links are signed tokens (`src/lib/tokens.ts`), so no token is stored.
-- **Double opt-in**: a confirm link via Mailtrap. Every mailing carries an unsubscribe link (`/api/newsletter/unsubscribe?t=`).
-- Actually sending newsletters is out of scope for v1. Later: Mailtrap's bulk stream or an export.
+- **Double opt-in**: a confirm link by email. Every mailing carries an unsubscribe link (`/api/newsletter/unsubscribe?t=`).
+- Actually sending newsletters is out of scope for v1. Forward Email is not meant for bulk mail, so later this needs a dedicated list service or an export.
 
 ## 9. Compliance notes (herbal-specific)
 
@@ -405,7 +409,7 @@ Cloudflare Pages has no scheduled handlers, so a tiny separate Worker (`workers/
 
 ```
 STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PUBLIC_SITE_URL,
-MAILTRAP_API_TOKEN, EMAIL_FROM, OWNER_EMAIL,
+FORWARD_EMAIL_PASSWORD, EMAIL_FROM, OWNER_EMAIL,
 OWNER_ICS_URL,                          # iCloud published calendar URL(s), comma-separated
 SIGNING_SECRET,                         # HMAC for booking + newsletter tokens
 DEBUG                                   # log emails instead of sending
@@ -429,7 +433,7 @@ Guard: in dev, refuse any key that isn't `sk_test_`. This is heavymeta's guard.
 3. **Commerce**:
    - hardened checkout;
    - D1 orders and webhook;
-   - Mailtrap emails;
+   - order emails;
    - thank-you page.
 4. **Booking**:
    - config;
@@ -440,7 +444,7 @@ Guard: in dev, refuse any key that isn't `sk_test_`. This is heavymeta's guard.
 5. **Newsletter and contact**: forms, D1, double opt-in.
 6. **Launch**:
    - legal pages;
-   - Email Routing and Mailtrap DNS;
+   - Forward Email DNS and outbound approval;
    - Stripe live;
    - SEO/OG;
    - QA.
@@ -465,7 +469,7 @@ Guard: in dev, refuse any key that isn't `sk_test_`. This is heavymeta's guard.
 | 2026-09-27 | Booking is custom and self-hosted. Two types to start: "Schedule a Booking" (paid) and "Free Consult" (request), configured in `booking.json`. |
 | 2026-09-27 | Launch products: teas, tinctures, salves. |
 | 2026-09-27 | US-only shipping. Stripe Tax off. |
-| 2026-09-27 | Mailtrap for transactional email (the same provider as heavymeta); Cloudflare Email Routing for forwarding. |
+| 2026-09-27 | Mailtrap for transactional email (the same provider as heavymeta); Cloudflare Email Routing for forwarding. Superseded 2026-12-18. |
 | 2026-09-27 | Keep the journal. Simple placeholder font. Newsletter signup on the landing page, stored in D1 with double opt-in. |
 | 2026-09-27 | Estimated shipping: $6.95 standard, free ≥ $50, $12.95 priority (placeholders). |
 | 2026-09-27 | Booking timezone is `America/Los_Angeles`. The owner uses an iPhone: a dedicated iCloud published calendar for blocking, `.ics` attachments for adding bookings, and a FaceTime link for sessions (best guess). |
@@ -474,3 +478,4 @@ Guard: in dev, refuse any key that isn't `sk_test_`. This is heavymeta's guard.
 | 2026-09-27 | Brand is The Divine Vine; the domain is `thedivinevine.org`. |
 | 2026-10-30 | Build order changed: commerce, contact/newsletter and booking before the art layer (see `PLAN.md`). |
 | 2026-10-30 | Local secrets live in `.dev.vars` (read by both `astro dev` and `wrangler pages dev`); Vitest for unit tests. |
+| 2026-12-18 | Forward Email replaces both Mailtrap (sending) and Cloudflare Email Routing (forwarding): one provider, already paid for. Stripe kept over Polar, which prohibits physical goods and consultations. |

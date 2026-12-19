@@ -1,11 +1,13 @@
-// Transactional email via Mailtrap's HTTP send API (DESIGN.md §8). Workers can't
-// run Mailtrap's SDK, so this is a plain fetch. Message-specific senders (order
+// Transactional email via Forward Email's HTTP send API (DESIGN.md §8), which takes
+// a Nodemailer-style message. It signs in as the sending mailbox (EMAIL_FROM plus
+// its generated password), so the secret can't touch anything else in the Forward
+// Email account. Message-specific senders (order
 // confirmation, booking emails, …) build on sendEmail and live next to the
 // feature that sends them; they must pass every interpolated value through esc().
 import type { ServerEnv } from './env';
 import { required } from './env';
 
-const MAILTRAP_SEND_URL = 'https://send.api.mailtrap.io/api/send';
+const SEND_URL = 'https://api.forwardemail.net/v1/emails';
 const FROM_NAME = 'The Divine Vine';
 
 export interface EmailAttachment {
@@ -21,8 +23,6 @@ export interface Email {
   text?: string;
   replyTo?: string;
   attachments?: EmailAttachment[];
-  /** Mailtrap analytics category, e.g. 'order', 'booking'. */
-  category?: string;
 }
 
 export class EmailError extends Error {
@@ -72,33 +72,33 @@ export async function sendEmail(env: ServerEnv, msg: Email): Promise<void> {
     return;
   }
 
-  const res = await fetch(MAILTRAP_SEND_URL, {
+  const password = required(env.forwardEmailPassword, 'FORWARD_EMAIL_PASSWORD');
+  const res = await fetch(SEND_URL, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${required(env.mailtrapApiToken, 'MAILTRAP_API_TOKEN')}`,
+      Authorization: `Basic ${toBase64(`${env.emailFrom}:${password}`)}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: { email: env.emailFrom, name: FROM_NAME },
-      to: to.map((email) => ({ email })),
+      from: { name: FROM_NAME, address: env.emailFrom },
+      to,
       // heavymeta's emails said "reply" but came from noreply@; always give a real reply address.
-      reply_to: { email: msg.replyTo ?? env.ownerEmail ?? env.emailFrom },
+      replyTo: msg.replyTo ?? env.ownerEmail ?? env.emailFrom,
       subject: msg.subject,
       html: msg.html,
       ...(msg.text && { text: msg.text }),
-      ...(msg.category && { category: msg.category }),
       ...(msg.attachments?.length && {
         attachments: msg.attachments.map((a) => ({
           filename: a.filename,
           content: toBase64(a.content),
-          type: a.type,
-          disposition: 'attachment',
+          encoding: 'base64',
+          contentType: a.type,
         })),
       }),
     }),
   });
 
   if (!res.ok) {
-    throw new EmailError(`Mailtrap send failed (${res.status}): ${await res.text()}`);
+    throw new EmailError(`Forward Email send failed (${res.status}): ${await res.text()}`);
   }
 }

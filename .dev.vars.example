@@ -11,9 +11,13 @@ PUBLIC_SITE_URL=http://localhost:4321
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 
-# Mailtrap transactional email
-MAILTRAP_API_TOKEN=
-EMAIL_FROM=hello@thedivinevine.org
+# Forward Email (forwardemail.net) transactional email. EMAIL_FROM must be a mailbox
+# on the domain; FORWARD_EMAIL_PASSWORD is that mailbox's generated password
+# (Forward Email → Domains → Aliases → Generate Password). OWNER_EMAIL gets the
+# "new order" notices and is the reply-to address on customer emails.
+# Wrap the password in single quotes if it contains # (otherwise the rest is read as a comment).
+FORWARD_EMAIL_PASSWORD=
+EMAIL_FROM=orders@thedivinevine.org
 OWNER_EMAIL=
 
 # Booking — iCloud published calendar URL(s), comma-separated (webcal:// is fine)
