@@ -72,6 +72,11 @@ Last updated: 2026-10-30.
 - [ ] SEO/OG images, legal page review, real products and photos
 - [ ] QA on the owner's iPhone
 
+## G. Owner editor app ([`EDITOR.md`](EDITOR.md))
+
+A Mac app (Tauri + Svelte, in `editor/`) so the owner can manage content through forms. Build order is in
+EDITOR.md §11. Not started.
+
 ## Needed from the owner
 
 | Item | Needed by |
