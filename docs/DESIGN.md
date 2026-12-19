@@ -50,20 +50,21 @@ Mirrors pernicious-remedies:
 ### Hosting (Fly.io)
 
 Decided 2026-12-18: Cloudflare is dropped in favour of Fly.io. Nothing had been deployed to Cloudflare.
-The code still targets Cloudflare until PLAN.md milestone H is done; "D1" elsewhere in this document
-means the SQLite database.
+The code moved on 2026-12-19 (PLAN.md milestone H); "D1" elsewhere in this document means the SQLite
+database.
 
 - **Server**: Astro's Node adapter in standalone mode. One machine (shared CPU, 512 MB), always on,
   in a US-west region. Pages stay prerendered; only `/api/*` runs per request.
-- **Database**: a SQLite file on a 1 GB Fly volume, opened with Node's built-in `node:sqlite` (the
-  tests already use it; `better-sqlite3` is the fallback). The code keeps its current small database
-  interface, so the queries don't change. Migrations run when the server starts.
+- **Database**: a SQLite file on a 1 GB Fly volume, opened with Node's built-in `node:sqlite`
+  (`src/lib/db.ts`; `better-sqlite3` is the fallback if the built-in driver causes trouble). The code
+  keeps its small database interface, so the queries didn't change. Migrations run when the server starts.
 - **Backups**: the volume is a single disk, so the database is copied off the machine on a schedule.
   **[OPEN]** Litestream to an S3-compatible bucket, or a nightly file copy.
-- **Secrets**: `fly secrets set`. Locally they are read from `.env` (replacing `.dev.vars`).
-- **Deploys**: a GitHub Actions workflow in the live repository runs the checks and `fly deploy` on
-  every push to `main`, using a deploy token limited to this one app. A failed check or build
-  leaves the previous version live.
+- **Secrets**: `fly secrets set`. Locally they are read from `.env`.
+- **Deploys**: a GitHub Actions workflow (`.github/workflows/deploy.yml`) runs the checks on every
+  push, and `fly deploy` on pushes to `main` in the repository where the variable `FLY_DEPLOY` is
+  `true`, using a deploy token limited to this one app. A failed check or build leaves the previous
+  version live.
 - **Domain**: DNS stays at the registrar. An A and AAAA record point at Fly, which issues the
   certificate.
 - **Visitor address** for rate limits: the `Fly-Client-IP` header.

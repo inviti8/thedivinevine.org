@@ -1,6 +1,6 @@
 // Newsletter list in our own D1 with double opt-in (DESIGN.md §8). Confirm and
 // unsubscribe links are signed tokens, so nothing per-subscriber is stored but the row.
-import type { D1Database } from '@cloudflare/workers-types';
+import type { Db } from './db';
 import type { ServerEnv } from './env';
 import { emailLayout, esc, sendEmail } from './email';
 import { signToken, verifyToken } from './tokens';
@@ -11,12 +11,12 @@ const CONFIRM_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export type SubscriberStatus = 'pending' | 'confirmed' | 'unsubscribed';
 
-export async function subscriberStatus(db: D1Database, email: string): Promise<SubscriberStatus | null> {
+export async function subscriberStatus(db: Db, email: string): Promise<SubscriberStatus | null> {
   return db.prepare('SELECT status FROM subscribers WHERE email = ?').bind(email).first<SubscriberStatus>('status');
 }
 
 /** Records a signup. Returns false when the address is already confirmed (nothing to send). */
-export async function recordSignup(db: D1Database, email: string): Promise<boolean> {
+export async function recordSignup(db: Db, email: string): Promise<boolean> {
   if ((await subscriberStatus(db, email)) === 'confirmed') return false;
   await db
     .prepare(
@@ -29,7 +29,7 @@ export async function recordSignup(db: D1Database, email: string): Promise<boole
 }
 
 /** Returns true only for the click that moves a pending signup to confirmed. */
-export async function confirmSubscriber(db: D1Database, email: string, now = new Date()): Promise<boolean> {
+export async function confirmSubscriber(db: Db, email: string, now = new Date()): Promise<boolean> {
   const res = await db
     .prepare(`UPDATE subscribers SET status = 'confirmed', confirmed_at = ? WHERE email = ? AND status = 'pending'`)
     .bind(now.toISOString(), email)
@@ -37,7 +37,7 @@ export async function confirmSubscriber(db: D1Database, email: string, now = new
   return res.meta.changes === 1;
 }
 
-export async function unsubscribe(db: D1Database, email: string): Promise<void> {
+export async function unsubscribe(db: Db, email: string): Promise<void> {
   await db.prepare(`UPDATE subscribers SET status = 'unsubscribed' WHERE email = ?`).bind(email).run();
 }
 

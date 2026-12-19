@@ -1,10 +1,10 @@
 // End-to-end through POST /api/webhook with real Stripe signatures and the
-// in-memory D1. Lives outside src/pages so Astro doesn't treat it as a route.
+// in-memory database. Lives outside src/pages so Astro doesn't treat it as a route.
 import Stripe from 'stripe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '~/pages/api/webhook';
 import { createOrder, getOrderBySession, setOrderSession } from '~/lib/orders';
-import { createTestDb } from './d1';
+import { createTestDb } from './db';
 
 const WEBHOOK_SECRET = 'whsec_test_secret';
 const stripe = new Stripe('sk_test_x');

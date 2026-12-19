@@ -1,7 +1,7 @@
 // Shop orders (DESIGN.md §6). The MDX catalog is the only source of price:
 // the client sends { slug, quantity } and everything else is looked up here.
 import { z } from 'astro/zod';
-import type { D1Database } from '@cloudflare/workers-types';
+import type { Db } from './db';
 import type { ShopConfig } from './site-config';
 
 export interface CatalogProduct {
@@ -82,7 +82,7 @@ export function shippingRates(subtotalCents: number, shop: ShopConfig): Shipping
     .sort((a, b) => a.amountCents - b.amountCents);
 }
 
-// ---- D1 ----
+// ---- Database ----
 
 export type OrderStatus = 'awaiting_payment' | 'paid' | 'expired' | 'fulfilled' | 'refunded';
 
@@ -142,21 +142,21 @@ const fromRow = (r: OrderRow): Order => ({
 
 export const newOrderId = () => `ord_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
 
-export async function createOrder(db: D1Database, id: string, lines: OrderLine[], subtotalCents: number) {
+export async function createOrder(db: Db, id: string, lines: OrderLine[], subtotalCents: number) {
   await db
     .prepare(`INSERT INTO orders (id, status, items_json, subtotal_cents) VALUES (?, 'awaiting_payment', ?, ?)`)
     .bind(id, JSON.stringify(lines), subtotalCents)
     .run();
 }
 
-export async function setOrderSession(db: D1Database, id: string, stripeSessionId: string) {
+export async function setOrderSession(db: Db, id: string, stripeSessionId: string) {
   await db
     .prepare(`UPDATE orders SET stripe_session_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`)
     .bind(stripeSessionId, id)
     .run();
 }
 
-export async function getOrderBySession(db: D1Database, stripeSessionId: string): Promise<Order | null> {
+export async function getOrderBySession(db: Db, stripeSessionId: string): Promise<Order | null> {
   const row = await db.prepare(`SELECT * FROM orders WHERE stripe_session_id = ?`).bind(stripeSessionId).first<OrderRow>();
   return row ? fromRow(row) : null;
 }
@@ -175,7 +175,7 @@ export interface PaymentDetails {
  * made the transition, so webhook retries and the /thank-you fallback can race
  * without sending emails twice.
  */
-export async function markOrderPaid(db: D1Database, id: string, p: PaymentDetails): Promise<Order | null> {
+export async function markOrderPaid(db: Db, id: string, p: PaymentDetails): Promise<Order | null> {
   const row = await db
     .prepare(
       `UPDATE orders SET status = 'paid', stripe_session_id = ?, email = ?, shipping_name = ?, shipping_address_json = ?,
@@ -198,7 +198,7 @@ export async function markOrderPaid(db: D1Database, id: string, p: PaymentDetail
 }
 
 /** Closes an unpaid order (session expired, async payment failed, or session never created). */
-export async function markOrderExpired(db: D1Database, id: string): Promise<boolean> {
+export async function markOrderExpired(db: Db, id: string): Promise<boolean> {
   const res = await db
     .prepare(
       `UPDATE orders SET status = 'expired', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')

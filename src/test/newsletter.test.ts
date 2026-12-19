@@ -6,7 +6,7 @@ import { signToken } from '~/lib/tokens';
 import { GET as confirm } from '~/pages/api/newsletter/confirm';
 import { POST as subscribe } from '~/pages/api/newsletter/subscribe';
 import { GET as unsubscribe } from '~/pages/api/newsletter/unsubscribe';
-import { createTestDb } from './d1';
+import { createTestDb } from './db';
 
 const SECRET = 'test-secret-that-is-at-least-32-characters';
 
@@ -19,7 +19,7 @@ function setup() {
 function post(locals: object, body: unknown, ip = '1.2.3.4') {
   const request = new Request('http://localhost/api/newsletter/subscribe', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+    headers: { 'content-type': 'application/json', 'fly-client-ip': ip },
     body: JSON.stringify(body),
   });
   return subscribe({ request, locals } as never) as Promise<Response>;

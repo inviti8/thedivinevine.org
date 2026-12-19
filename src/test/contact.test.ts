@@ -1,14 +1,14 @@
-// POST /api/contact against the in-memory D1. Emails are logged, not sent (debug mode).
+// POST /api/contact against the in-memory database. Emails are logged, not sent (debug mode).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '~/pages/api/contact';
-import { createTestDb } from './d1';
+import { createTestDb } from './db';
 
 const VALID = { name: 'Ada', email: 'Ada@Example.com', message: 'Do you ship to Oregon?' };
 
 function post(body: unknown, env: Record<string, unknown>) {
   const request = new Request('http://localhost/api/contact', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' },
+    headers: { 'content-type': 'application/json', 'fly-client-ip': '1.2.3.4' },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
   return POST({ request, locals: { runtime: { env } } } as never) as Promise<Response>;

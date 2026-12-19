@@ -2,7 +2,7 @@
 // rate limit over the rate_limits table, input schemas and a honeypot check
 // (heavymeta's waitlist pattern, DESIGN.md §8).
 import { z } from 'astro/zod';
-import type { D1Database } from '@cloudflare/workers-types';
+import type { Db } from './db';
 
 export const emailField = z.string().trim().toLowerCase().max(254).email();
 
@@ -10,8 +10,8 @@ export const emailField = z.string().trim().toLowerCase().max(254).email();
 export const isBot = (body: unknown) =>
   typeof body === 'object' && body !== null && typeof (body as { website?: unknown }).website === 'string' && (body as { website: string }).website !== '';
 
-/** Cloudflare sets CF-Connecting-IP; local dev has no proxy in front. */
-export const clientIp = (request: Request) => request.headers.get('cf-connecting-ip') ?? 'local';
+/** Fly's proxy sets Fly-Client-IP (and replaces any value a visitor sends); local dev has no proxy in front. */
+export const clientIp = (request: Request) => request.headers.get('fly-client-ip') ?? 'local';
 
 export interface RateLimit {
   /** Requests allowed per window. */
@@ -25,7 +25,7 @@ export interface RateLimit {
  * boundary can reach twice the limit. That is fine for form abuse.
  */
 export async function withinRateLimit(
-  db: D1Database,
+  db: Db,
   bucket: string,
   id: string,
   { limit, windowSeconds }: RateLimit,

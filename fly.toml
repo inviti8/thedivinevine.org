@@ -1,0 +1,33 @@
+# Fly.io app for the site (docs/DESIGN.md §2 "Hosting"). One always-on machine:
+# the SQLite database lives on its volume, so there can only be one.
+# Before the first deploy: `fly apps create`, `fly volumes create data --size 1`,
+# and set the app name below to the one created.
+app = "thedivinevine"
+primary_region = "lax"
+
+[env]
+  DATABASE_PATH = "/data/thedivinevine.db"
+  PUBLIC_SITE_URL = "https://thedivinevine.org"
+
+[mounts]
+  source = "data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Never stop: Stripe's webhooks and the booking timers need the server running.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

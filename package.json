@@ -4,19 +4,17 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/db-migrate.mjs && astro dev",
-    "start": "npm run dev",
+    "dev": "astro dev",
+    "start": "node dist/server/entry.mjs",
     "build": "astro build",
-    "preview": "node scripts/db-migrate.mjs && astro build && wrangler pages dev",
+    "preview": "astro build && node dist/server/entry.mjs",
     "astro": "astro",
     "check": "astro check",
-    "test": "vitest run",
-    "db:migrate": "node scripts/db-migrate.mjs",
-    "db:migrate:remote": "node scripts/db-migrate.mjs --remote"
+    "test": "vitest run"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^12.0.0",
     "@astrojs/mdx": "^4.0.0",
+    "@astrojs/node": "^9.5.5",
     "@astrojs/sitemap": "^3.2.0",
     "@astrojs/svelte": "^7.0.0",
     "@nanostores/persistent": "^0.10.1",
@@ -25,13 +23,12 @@
     "nanostores": "^0.11.0",
     "stripe": "^23.1.0",
     "svelte": "^5.0.0",
-    "tailwindcss": "^4.0.0"
+    "tailwindcss": "^4.0.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.0",
-    "@cloudflare/workers-types": "^5.20261031.1",
     "typescript": "^5.5.0",
-    "vitest": "^3.2.7",
-    "wrangler": "^4.0.0"
+    "vitest": "^3.2.7"
   }
 }

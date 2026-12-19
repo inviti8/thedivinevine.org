@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTestDb } from '~/test/d1';
+import { createTestDb } from '~/test/db';
 import {
   createOrder,
   getOrderBySession,

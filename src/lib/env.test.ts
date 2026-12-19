@@ -42,8 +42,8 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ DB, SIGNING_SECRET: 'short' }, { dev: true })).toThrow(/32 characters/);
   });
 
-  it('requires the D1 binding', () => {
-    expect(() => parseEnv({} as RuntimeEnv, { dev: true })).toThrow(/DB/);
+  it('requires the database', () => {
+    expect(() => parseEnv({} as RuntimeEnv, { dev: true })).toThrow(/database/);
   });
 
   it('splits ICS URLs and converts webcal://', () => {

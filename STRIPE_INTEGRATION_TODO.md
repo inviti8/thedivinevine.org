@@ -48,11 +48,11 @@ These parameters were configured in Checkout Studio and are already set.
 
 ## Setup
 
-1. Copy `.dev.vars.example` to `.dev.vars`.
+1. Copy `.env.example` to `.env`.
 2. Set `STRIPE_SECRET_KEY` to the sandbox key (`sk_test_…`, or a restricted `rk_test_…` key with
    Checkout Sessions: Write). Local dev refuses live keys.
 3. In a second terminal run `stripe listen --events "checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired" --forward-to localhost:4321/api/webhook`, and put the
-   `whsec_…` it prints in `.dev.vars` as `STRIPE_WEBHOOK_SECRET`.
+   `whsec_…` it prints in `.env` as `STRIPE_WEBHOOK_SECRET`.
 4. Run `npm run dev`.
 
 No publishable key is needed, because the browser never talks to Stripe directly. No new files or
@@ -78,7 +78,7 @@ dependencies were added. Full steps are in [docs/RUNBOOK.md](docs/RUNBOOK.md) §
 
 - Make one real test purchase in the sandbox (the open item in [docs/PLAN.md](docs/PLAN.md) §B).
 - For production: add a webhook endpoint for `https://<site>/api/webhook` in the Stripe Dashboard and set
-  `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as Cloudflare Pages secrets.
+  `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` with `fly secrets set`.
 - Paid bookings will reuse this checkout path (PLAN.md §D).
 
 ## Resources

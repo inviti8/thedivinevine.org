@@ -1,11 +1,12 @@
-// Server-side settings for src/pages/api/*. Values come from the Workers runtime
-// (.dev.vars locally, Pages secrets in production), never from the client bundle.
+// Server-side settings for src/pages/api/*. Values come from the server's
+// environment (.env locally, `fly secrets` in production), never from the client bundle.
 // Optional keys are null when unset so a feature can answer "unavailable"
 // instead of the whole site failing (e.g. no Stripe key yet → no checkout).
-import type { D1Database } from '@cloudflare/workers-types';
+import { existsSync } from 'node:fs';
+import { getDb, type Db } from './db';
 
 export interface RuntimeEnv {
-  DB: D1Database;
+  DB: Db;
   PUBLIC_SITE_URL?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
@@ -18,7 +19,7 @@ export interface RuntimeEnv {
 }
 
 export interface ServerEnv {
-  db: D1Database;
+  db: Db;
   siteUrl: string;
   stripeSecretKey: string | null;
   stripeWebhookSecret: string | null;
@@ -39,7 +40,7 @@ export class ConfigError extends Error {
 const blank = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
 export function parseEnv(raw: RuntimeEnv, { dev }: { dev: boolean }): ServerEnv {
-  if (!raw.DB) throw new ConfigError('D1 binding "DB" is missing (see wrangler.toml)');
+  if (!raw.DB) throw new ConfigError('The database is missing from the settings');
 
   const debug = raw.DEBUG ? raw.DEBUG === 'true' : dev;
   const stripeSecretKey = blank(raw.STRIPE_SECRET_KEY);
@@ -71,8 +72,23 @@ export function parseEnv(raw: RuntimeEnv, { dev }: { dev: boolean }): ServerEnv 
   };
 }
 
+const DEFAULT_DATABASE_PATH = '.data/thedivinevine.db';
+let envFileLoaded = false;
+
+/** The real settings: the process environment plus the shared database connection. */
+function serverEnv(): RuntimeEnv {
+  // `astro dev` doesn't put .env into process.env, so load it here. Values already
+  // in the environment win, and production has no .env file.
+  if (!envFileLoaded) {
+    envFileLoaded = true;
+    if (existsSync('.env')) process.loadEnvFile('.env');
+  }
+  return { ...process.env, DB: getDb(process.env.DATABASE_PATH?.trim() || DEFAULT_DATABASE_PATH) };
+}
+
+/** Tests pass their own settings in `locals.runtime.env`; the server leaves it unset. */
 export function getEnv(locals: App.Locals): ServerEnv {
-  return parseEnv(locals.runtime.env, { dev: import.meta.env.DEV });
+  return parseEnv(locals.runtime?.env ?? serverEnv(), { dev: import.meta.env.DEV });
 }
 
 /** Narrow an optional setting, failing loudly where a feature can't run without it. */

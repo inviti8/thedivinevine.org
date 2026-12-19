@@ -13,19 +13,19 @@ Last updated: 2026-10-30.
 
 ## A. Server groundwork
 
-- [x] D1 binding in `wrangler.toml`, and `migrations/0001_init.sql` with orders, Stripe event dedupe,
+- [x] Database (first on D1, since moved to SQLite — see H), and `migrations/0001_init.sql` with orders, Stripe event dedupe,
   bookings (one-active-per-slot index), blocked dates, subscribers and rate limits
-- [x] `npm run dev` applies local migrations first (`scripts/db-migrate.mjs`)
+- [x] Migrations apply by themselves when the server starts
 - [x] `src/lib/env.ts`: typed runtime settings, with a guard that refuses non-`sk_test_` keys in dev/DEBUG
 - [x] `src/lib/tokens.ts`: purpose-bound HMAC signed links with optional expiry (WebCrypto)
 - [x] `src/lib/email.ts`: HTTP sender (reply-to, `.ics` attachments, DEBUG log bypass) + `esc()`; moved from
   Mailtrap to Forward Email on 2026-12-18
-- [x] `GET /api/health` (Worker + settings + D1)
+- [x] `GET /api/health` (server + settings + database)
 - [x] Vitest unit tests (`npm test`)
 
 ## B. Checkout (DESIGN.md §6)
 
-- [x] `stripe` SDK (v23, Workers build); `src/lib/stripe.ts` session helper + `completeOrder` (shared with
+- [x] `stripe` SDK (v23); `src/lib/stripe.ts` session helper + `completeOrder` (shared with
   the thank-you fallback)
 - [x] `POST /api/checkout`: `{ slug, quantity }[]` only → re-price from MDX, reject unknown/out-of-stock,
   cap quantity, pre-create the `awaiting_payment` order, shipping options from `shop.json` (free ≥ threshold)
@@ -50,17 +50,20 @@ Last updated: 2026-10-30.
 
 Nothing is deployed yet, so this is a code change, not a migration of live data.
 
-- [ ] Swap `@astrojs/cloudflare` for `@astrojs/node` (standalone); remove `wrangler.toml` and `wrangler`
-- [ ] Database: a `node:sqlite` driver behind the interface the code already uses (promote `src/test/d1.ts`);
+- [x] Swap `@astrojs/cloudflare` for `@astrojs/node` (standalone); remove `wrangler.toml` and `wrangler`
+- [x] Database: a `node:sqlite` driver behind the interface the code already uses (`src/lib/db.ts`);
   WAL mode; migrations applied at server start; `DATABASE_PATH` setting
-- [ ] Settings from `process.env`; local secrets move from `.dev.vars` to `.env`; update `src/lib/env.ts`
-- [ ] Rate limits read `Fly-Client-IP`
-- [ ] `Dockerfile` and `fly.toml` (one always-on machine, 512 MB, 1 GB volume at `/data`, health check on
-  `/api/health`)
-- [ ] GitHub Actions workflow: check, test, build, then `fly deploy` on push to `main`
+- [x] Settings from `process.env`; local secrets move from `.dev.vars` to `.env`; update `src/lib/env.ts`
+- [x] Rate limits read `Fly-Client-IP`
+- [x] `Dockerfile` and `fly.toml` (one always-on machine, 512 MB, 1 GB volume at `/data`, health check on
+  `/api/health`) — written, **not yet built or deployed** (Docker wasn't running; no Fly account yet)
+- [x] GitHub Actions workflow: check, test, build, then `fly deploy` on push to `main` where `FLY_DEPLOY`
+  is `true` — written, not yet run
 - [ ] Database backups off the machine (DESIGN.md open point)
-- [ ] Update README, RUNBOOK and `.dev.vars.example` (they still describe the Cloudflare setup)
-- [ ] All tests pass; a test purchase works against the Node server locally
+- [x] Update README, RUNBOOK and `.env.example`
+- [x] All tests pass; checkout creates a Stripe session against the built Node server locally
+- [ ] A full paid test purchase against the Node server (needs `stripe listen` running)
+- [ ] Build the Docker image once and run it locally
 
 ## D. Booking (DESIGN.md §7)
 
@@ -106,8 +109,10 @@ EDITOR.md §11. Not started.
 
 ## Notes
 
+- **zod is pinned to v3** as a direct dependency. Without it the built server picked up zod 4 (pulled in by
+  the sitemap package) while development used Astro's zod 3, and `booking.json` failed validation in the build.
 - **npm 8 bug**: a global npm 8.x crashes with `Cannot read properties of null (reading 'edgesOut')` when
   adding packages. Use npm 10+ (bundled with Node 22) or `npx npm@10 install …`.
 - Newsletter tokens are signed links (`tokens.ts`), so `subscribers` has no stored `token` column
   (a change from DESIGN.md §8).
-- `astro dev` warns about a `SESSION` KV binding. Astro sessions aren't used, so the warning is harmless.
+- The server prints `ExperimentalWarning: SQLite is an experimental feature` on Node 22. It is harmless.

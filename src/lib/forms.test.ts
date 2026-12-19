@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTestDb } from '~/test/d1';
+import { createTestDb } from '~/test/db';
 import { clientIp, emailField, isBot, withinRateLimit } from './forms';
 
 const HOUR = { limit: 2, windowSeconds: 3600 };
@@ -42,8 +42,8 @@ describe('form helpers', () => {
     expect(isBot(null)).toBe(false);
   });
 
-  it('reads the visitor address from Cloudflare, with a local fallback', () => {
-    expect(clientIp(new Request('http://x.test', { headers: { 'cf-connecting-ip': '1.2.3.4' } }))).toBe('1.2.3.4');
+  it('reads the visitor address from the Fly proxy, with a local fallback', () => {
+    expect(clientIp(new Request('http://x.test', { headers: { 'fly-client-ip': '1.2.3.4' } }))).toBe('1.2.3.4');
     expect(clientIp(new Request('http://x.test'))).toBe('local');
   });
 });
