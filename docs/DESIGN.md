@@ -202,12 +202,27 @@ No sample art is available yet, so the layer ships with stubs. It is wired end-t
   state is applied, reduced motion draws exactly one frame per page, and clicks pass through.
 - **Not checked**: frame rate and battery use on a real phone; `GltfAdapter` with a real file.
 
-**DragonBones (2026-12-19):** the first real art is being made as a DragonBones animation, not in SkelForm.
-That needs a `DragonBonesAdapter`, which is not written yet: it will read the exported skeleton file
-(`*_ske.json`), atlas description (`*_tex.json`) and atlas image (`*_tex.png`), draw each slot as a textured
-quad in the same Three.js scene, and expose the armature's animations as the named states. It is to be
-written against the first real export, because which features the art uses (meshes, IK, colour changes)
-decides how much of the format has to be supported.
+**Art pipeline (decided 2026-12-19):** the art is animated in DragonBones and exported to glTF by an exporter
+kept in another repository, so this site only ever loads glTF. No DragonBones adapter is planned.
+
+What `GltfAdapter` (`src/art/gltf.ts`) needs from an exported file:
+
+- **One `.glb` file** (binary glTF with its textures inside), placed under `public/art/`. Aim for 2 MB or less.
+- **Animations as named clips.** Each clip's name is the state name used in `src/art/scene.ts` (for example
+  `idle`, `bloom`, `sway`, `curl`). Every clip is played as a loop, so its first and last frames should match.
+- **Standard glTF animation only**: node translation, rotation and scale, skinning, and morph targets.
+  Anything DragonBones does beyond that (IK, mesh deformation, slot colour or visibility changes, draw-order
+  changes) has to be baked into those by the exporter.
+- **Flat art**: unlit materials (`KHR_materials_unlit`) so the scene's lights don't tint it, `alphaMode: BLEND`
+  for soft edges, and each layer at a slightly different depth (z) in back-to-front order, because
+  see-through layers at the same depth draw in an unreliable order.
+- **Size and origin**: the camera looks down the z axis; y is up; one unit is half the height of the screen.
+  Art about 2 units tall, centred on the origin, fills the screen's height. `scale` and `position` on the asset
+  in `scene.ts` adjust it without re-exporting.
+- **Textures**: one atlas, 2048 × 2048 or smaller if possible, 4096 at most.
+
+The adapter has not been run with a real file yet; the first export is its test, and anything above that
+turns out wrong gets fixed here.
 
 Risks:
 

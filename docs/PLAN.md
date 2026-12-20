@@ -96,8 +96,8 @@ Nothing is deployed yet, so this is a code change, not a migration of live data.
 - [x] Reduced-motion / no-WebGL fallback, hidden-tab pause, DPR cap
 - [ ] Performance check on a real phone (frame rate, battery, whether the stars get in the way of reading)
 - [x] On/off switch: `enabled` in `src/art/scene.ts` for everyone; `?art=on` / `?art=off` for one browser
-- [ ] `DragonBonesAdapter`, written against the first export of the real art (DESIGN.md §5)
-- [ ] A `.glb` to try `GltfAdapter` with, if 3D art is ever used
+- [ ] First real art: a `.glb` exported from DragonBones by the exporter in another repository, to the
+      requirements in DESIGN.md §5; try `GltfAdapter` with it and fix what doesn't fit
 
 ## F. Launch (DESIGN.md §11.6)
 
