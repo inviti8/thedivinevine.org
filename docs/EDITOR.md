@@ -192,8 +192,20 @@ can be done through it. Tier 3 is the part that can break the shop, so it carrie
   the app, with the time and the outcome. Content changes are also in git.
 - **One thing at a time.** A second server action waits for the first to finish.
 
-**[OPEN]** What a Fly token limited to one app can and cannot do needs checking before tier 3 is
-built; the design assumes it covers logs, status, secrets, restarts and volumes for that app only.
+**Decided 2026-12-19: an ordinary Fly sign-in, not a limited token.** The app runs Fly's own tool with
+the sign-in that tool keeps, the same way it uses `gh` for GitHub. It is her account on her own computer,
+and what limits the damage is that the app only ever runs a fixed list of Fly commands, on the app named
+in the shop's `fly.toml`.
+
+**Built so far (the Connections screen, `src-tauri/src/fly.rs`):** installing Fly's tool, signing in,
+listing which settings are set, and replacing one. Only seven named settings can be changed. A value is
+handed to the tool through its input, never on its command line, and is never shown again, logged or
+included in an error message. Every change is noted in `actions.log` in the app's folder. In test mode
+the settings can be looked at but not changed, unless `VINE_EDITOR_FLY_APP` names a stand-in app;
+`VINE_EDITOR_FLY_CONFIG` keeps a test sign-in apart from the computer's own.
+
+Tried on Windows: the download of Fly's tool, and listing the real app's settings with a sign-in already
+on the computer. **Not yet tried**: signing in to Fly from the app, replacing a setting, and anything on a Mac.
 
 ### The runbook
 
@@ -276,7 +288,8 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
 6. **Build workflow** and the unsigned install walkthrough. (Workflow written 2026-12-19, not yet run.)
 7. **MCP server, tier 1** (content) and the Claude connection; the runbook's house rules.
 8. **Upkeep workflows and MCP tier 2**; the uptime check; the runbook's symptom entries.
-9. **Maintenance mode and MCP tier 3**, behind the guard rails in §8.
+9. **Maintenance mode and MCP tier 3**, behind the guard rails in §8. The Connections screen (the site's
+   payment and email settings) was brought forward and written 2026-12-19; see §8 for what has been tried.
 10. **Signing and notarization.**
 11. **Handoff**: accounts moved to the owner, developer access removed, a rehearsal in which Claude
     restores the site from a backup using only the runbook.

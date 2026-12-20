@@ -49,17 +49,33 @@ fn release_suffix() -> Option<String> {
     Some(format!("{os}_{arch}.zip"))
 }
 
+/// A command-line tool the app fetches from its GitHub release page.
+pub(crate) struct Download<'a> {
+    /// What to call it in messages, e.g. "The GitHub tool".
+    pub label: &'a str,
+    /// The address that describes the latest release.
+    pub releases: &'a str,
+    /// Every file must come from an address starting with this.
+    pub downloads: &'a str,
+    /// The start of the file's name, e.g. "gh_".
+    pub prefix: &'a str,
+    /// The end of the file's name for this computer, e.g. "macOS_arm64.zip".
+    pub suffix: String,
+    /// The program inside the download, without ".exe".
+    pub binary: &'a str,
+}
+
 /// Picks this computer's download and the checksum list out of a release description.
-fn pick_assets(release: &Value, suffix: &str) -> Option<(String, String, String)> {
+fn pick_assets(release: &Value, downloads: &str, prefix: &str, suffix: &str) -> Option<(String, String, String)> {
     let assets = release["assets"].as_array()?;
     let url_of = |want: &dyn Fn(&str) -> bool| {
         assets.iter().find_map(|a| {
             let name = a["name"].as_str()?;
             let url = a["browser_download_url"].as_str()?;
-            (want(name) && url.starts_with(GH_DOWNLOADS)).then(|| (name.to_string(), url.to_string()))
+            (want(name) && url.starts_with(downloads)).then(|| (name.to_string(), url.to_string()))
         })
     };
-    let (name, url) = url_of(&|n| n.starts_with("gh_") && n.ends_with(suffix))?;
+    let (name, url) = url_of(&|n| n.starts_with(prefix) && n.ends_with(suffix))?;
     let (_, sums) = url_of(&|n| n.ends_with("_checksums.txt"))?;
     Some((name, url, sums))
 }
@@ -104,7 +120,7 @@ fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
 /// The copy of a tool that comes with the system. On Windows the PATH can put
 /// another program's `tar` first (Git's reads "C:" as the name of another
 /// computer), so the one in System32 is asked for by its full path.
-fn system_tool(name: &str) -> Option<PathBuf> {
+pub(crate) fn system_tool(name: &str) -> Option<PathBuf> {
     if cfg!(windows) {
         let root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\Windows"));
         let own = root.join("System32").join(format!("{name}.exe"));
@@ -115,11 +131,17 @@ fn system_tool(name: &str) -> Option<PathBuf> {
     git::find_tool(name, &[])
 }
 
-/// Downloads the current `gh` from its GitHub release into `tools`, checks it
-/// against the release's published checksum, and returns where it was put.
-/// Uses the `curl` and `tar` that come with macOS and Windows.
+/// Downloads the current `gh` from its GitHub release into `tools`.
 pub fn install_gh(tools: &Path) -> Result<PathBuf> {
     let suffix = release_suffix().ok_or_else(|| GitError("There is no GitHub tool download for this kind of computer.".into()))?;
+    install_release(tools, &Download { label: "The GitHub tool", releases: GH_RELEASES, downloads: GH_DOWNLOADS, prefix: "gh_", suffix, binary: "gh" })
+}
+
+/// Downloads a tool's current release into `tools`, checks it against the
+/// release's published checksum, and returns where it was put. Uses the `curl`
+/// and `tar` that come with macOS and Windows.
+pub(crate) fn install_release(tools: &Path, what: &Download) -> Result<PathBuf> {
+    let label = what.label;
     let curl = system_tool("curl").ok_or_else(|| GitError("curl was not found on this computer.".into()))?;
     let tar = system_tool("tar").ok_or_else(|| GitError("tar was not found on this computer.".into()))?;
     let fetch = |url: &str, to: Option<&Path>| {
@@ -132,16 +154,16 @@ pub fn install_gh(tools: &Path) -> Result<PathBuf> {
         git::run(c).map_err(|e| GitError(format!("The download failed. {e}")))
     };
 
-    let release: Value = serde_json::from_str(&fetch(GH_RELEASES, None)?)
+    let release: Value = serde_json::from_str(&fetch(what.releases, None)?)
         .map_err(|e| GitError(format!("GitHub's answer could not be read. {e}")))?;
-    let (name, url, sums_url) = pick_assets(&release, &suffix)
-        .ok_or_else(|| GitError("The GitHub tool's download for this computer was not found.".into()))?;
+    let (name, url, sums_url) = pick_assets(&release, what.downloads, what.prefix, &what.suffix)
+        .ok_or_else(|| GitError(format!("{label}'s download for this computer was not found.")))?;
 
     let work = tools.join(".download");
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work)?;
     let done = (|| {
-        let zip = work.join("gh.zip");
+        let zip = work.join("download");
         fetch(&url, Some(&zip))?;
         let sums = fetch(&sums_url, None)?;
         let expected = sums
@@ -155,9 +177,9 @@ pub fn install_gh(tools: &Path) -> Result<PathBuf> {
         let mut c = git::command(&tar);
         c.arg("-xf").arg(&zip).arg("-C").arg(&work);
         git::run(c)?;
-        let file = if cfg!(windows) { "gh.exe" } else { "gh" };
-        let found = find_file(&work, file).ok_or_else(|| GitError("The download did not contain the GitHub tool.".into()))?;
-        let target = tools.join(file);
+        let file = if cfg!(windows) { format!("{}.exe", what.binary) } else { what.binary.to_string() };
+        let found = find_file(&work, &file).ok_or_else(|| GitError(format!("The download did not contain what was expected ({file}).")))?;
+        let target = tools.join(&file);
         fs::copy(&found, &target)?;
         #[cfg(unix)]
         {
@@ -503,11 +525,12 @@ mod tests {
             { "name": "gh_2.0.0_macOS_arm64.zip", "browser_download_url": "https://github.com/cli/cli/releases/download/v2.0.0/gh_2.0.0_macOS_arm64.zip" },
             { "name": "gh_2.0.0_windows_amd64.zip", "browser_download_url": "https://elsewhere.example/gh.zip" },
         ]});
-        let (name, url, sums) = pick_assets(&release, "macOS_arm64.zip").unwrap();
+        let pick = |suffix: &str| pick_assets(&release, GH_DOWNLOADS, "gh_", suffix);
+        let (name, url, sums) = pick("macOS_arm64.zip").unwrap();
         assert_eq!(name, "gh_2.0.0_macOS_arm64.zip");
         assert!(url.ends_with("/gh_2.0.0_macOS_arm64.zip") && sums.ends_with("_checksums.txt"));
-        assert!(pick_assets(&release, "windows_amd64.zip").is_none());
-        assert!(pick_assets(&release, "linux_riscv.zip").is_none());
+        assert!(pick("windows_amd64.zip").is_none());
+        assert!(pick("linux_riscv.zip").is_none());
     }
 
     #[test]

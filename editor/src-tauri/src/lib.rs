@@ -1,6 +1,7 @@
 //! The window's side of the app: each command below is something a screen can
 //! ask for. The work on the repository itself is in git.rs.
 
+mod fly;
 mod git;
 mod github;
 
@@ -25,6 +26,14 @@ const DEV_REPO_VAR: &str = "VINE_EDITOR_REPO";
 /// For development and testing only: stands in for the developer's repository
 /// when trying out site updates.
 const DEV_UPSTREAM_VAR: &str = "VINE_EDITOR_UPSTREAM";
+
+/// For development and testing only: a stand-in Fly app, so replacing a setting
+/// can be tried without touching the real shop. Without it, test mode can look
+/// at the shop's settings but not change them.
+const DEV_FLY_APP_VAR: &str = "VINE_EDITOR_FLY_APP";
+
+/// The Fly sign-in that is waiting to be approved in the browser, if any.
+struct PendingFlySignIn(Mutex<Option<fly::SignIn>>);
 
 /// One repository action at a time (docs/EDITOR.md §8).
 struct Busy(Mutex<()>);
@@ -440,14 +449,198 @@ fn last_change(app: AppHandle) -> CmdResult<LastChange> {
     Ok(LastChange { description, can_undo })
 }
 
+// ── Connections: the settings the running site needs (fly.rs) ───────────────
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Hosting {
+    /// Fly's tool and its version, when it is on this computer.
+    tool: Option<String>,
+    /// The Fly account that is signed in.
+    account: Option<String>,
+    /// The shop's app on Fly.
+    app: Option<String>,
+    site: Option<String>,
+    /// True when settings can be looked at but not changed (test mode).
+    read_only: bool,
+    /// Why the shop's app could not be worked out, if it couldn't.
+    problem: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Replaced {
+    /// Whether the site answered its health check afterwards; None when that couldn't be asked.
+    healthy: Option<bool>,
+}
+
+fn fly_tool(app: &AppHandle) -> Option<PathBuf> {
+    data_dir(app).ok().and_then(|d| fly::find(&d.join("tools")))
+}
+
+/// Which app to act on and whether it may be changed. A stand-in app named for
+/// testing replaces the shop's and may be changed; otherwise the shop's own app
+/// is used, and test mode may only look at it.
+fn choose_target(shop: Option<fly::Site>, stand_in: Option<String>, test_mode: bool) -> Option<(fly::Site, bool)> {
+    match stand_in.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        Some(app) => Some((fly::Site { app, url: None }, true)),
+        None => shop.map(|site| (site, !test_mode)),
+    }
+}
+
+/// The shop's app on Fly, and whether this run may change it.
+fn hosting_target(app: &AppHandle) -> CmdResult<(fly::Site, bool)> {
+    let stand_in = std::env::var(DEV_FLY_APP_VAR).ok();
+    let shop = fly::site_of(&data_dir(app)?.join("site"));
+    let problem = shop.as_ref().err().map(text);
+    choose_target(shop.ok(), stand_in, dev_repo().is_some()).ok_or_else(|| problem.unwrap_or_else(|| "The shop's server could not be worked out.".into()))
+}
+
+/// "2026-12-20 01:59:07Z" for a number of seconds since 1970.
+fn stamp(secs: u64) -> String {
+    let (days, rest) = (secs / 86_400, secs % 86_400);
+    // Days since 1970 to a calendar date (Howard Hinnant's civil_from_days).
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02}Z", rest / 3_600, rest % 3_600 / 60, rest % 60)
+}
+
+/// Adds a line to the record of what was done to the server (docs/EDITOR.md §8
+/// "A record of everything"). Names and outcomes only; never a value.
+fn record(app: &AppHandle, line: &str) {
+    use std::io::Write;
+    let Ok(dir) = data_dir(app) else { return };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(dir.join("actions.log")) {
+        let _ = writeln!(file, "{}  {line}", stamp(now));
+    }
+}
+
+/// What is needed before the site's settings can be looked at: Fly's tool, a sign-in, and the shop's app.
+#[tauri::command(async)]
+fn hosting_status(app: AppHandle) -> CmdResult<Hosting> {
+    let tool = fly_tool(&app);
+    let target = hosting_target(&app);
+    Ok(Hosting {
+        account: tool.as_deref().and_then(fly::account),
+        tool: tool.as_deref().and_then(fly::version),
+        app: target.as_ref().ok().map(|(site, _)| site.app.clone()),
+        site: target.as_ref().ok().and_then(|(site, _)| site.url.clone()),
+        read_only: target.as_ref().map(|(_, writable)| !writable).unwrap_or(true),
+        problem: target.err(),
+    })
+}
+
+/// Downloads Fly's tool into the app's own folder.
+#[tauri::command(async)]
+fn fly_install(app: AppHandle, busy: State<Busy>) -> CmdResult<Hosting> {
+    {
+        let _one = busy.0.lock().map_err(text)?;
+        let tools = data_dir(&app)?.join("tools");
+        fs::create_dir_all(&tools).map_err(text)?;
+        fly::install(&tools).map_err(text)?;
+    }
+    hosting_status(app)
+}
+
+/// Starts signing in to Fly. Fly's tool opens its own page in the browser.
+#[tauri::command(async)]
+fn fly_sign_in_start(app: AppHandle, pending: State<PendingFlySignIn>) -> CmdResult<()> {
+    let tool = fly_tool(&app).ok_or("Fly's tool is not installed.")?;
+    pending.0.lock().map_err(text)?.take();
+    *pending.0.lock().map_err(text)? = Some(fly::SignIn::start(&tool).map_err(text)?);
+    Ok(())
+}
+
+/// The sign-in page's address, for opening by hand if the browser didn't open. None if the tool hasn't printed one.
+#[tauri::command(async)]
+fn fly_sign_in_address(pending: State<PendingFlySignIn>) -> CmdResult<Option<String>> {
+    Ok(pending.0.lock().map_err(text)?.as_ref().and_then(fly::SignIn::url))
+}
+
+/// Waits until the sign-in has been approved in the browser (or the wait is cancelled).
+#[tauri::command(async)]
+fn fly_sign_in_finish(app: AppHandle, pending: State<PendingFlySignIn>) -> CmdResult<Hosting> {
+    loop {
+        {
+            let mut slot = pending.0.lock().map_err(text)?;
+            let Some(sign_in) = slot.as_mut() else { return Err("The sign-in was cancelled.".into()) };
+            match sign_in.poll() {
+                Ok(None) => {}
+                Ok(Some(())) => {
+                    slot.take();
+                    break;
+                }
+                Err(e) => {
+                    slot.take();
+                    return Err(e.to_string());
+                }
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(700));
+    }
+    record(&app, "Signed in to Fly");
+    hosting_status(app)
+}
+
+#[tauri::command(async)]
+fn fly_sign_in_cancel(pending: State<PendingFlySignIn>) -> CmdResult<()> {
+    pending.0.lock().map_err(text)?.take();
+    Ok(())
+}
+
+/// Which of the site's settings are set, and when each last changed. Never their values.
+#[tauri::command(async)]
+fn settings_list(app: AppHandle) -> CmdResult<Vec<fly::Setting>> {
+    let tool = fly_tool(&app).ok_or("Fly's tool is not installed.")?;
+    let (site, _) = hosting_target(&app)?;
+    fly::settings(&tool, &site.app).map_err(text)
+}
+
+/// Replaces one of the site's settings, waits for the site to restart with it,
+/// and reports whether the site came back.
+#[tauri::command(async)]
+fn setting_replace(app: AppHandle, busy: State<Busy>, name: String, value: String) -> CmdResult<Replaced> {
+    let _one = busy.0.lock().map_err(text)?;
+    let tool = fly_tool(&app).ok_or("Fly's tool is not installed.")?;
+    let (site, writable) = hosting_target(&app)?;
+    if !writable {
+        return Err("Test mode doesn't change the live site's settings.".into());
+    }
+    if let Err(e) = fly::set(&tool, &site.app, &name, &value) {
+        record(&app, &format!("Replacing {name} on {} failed: {e}", site.app));
+        return Err(format!("The setting was not changed. {e}"));
+    }
+    let healthy = site.url.as_deref().and_then(|url| fly::healthy(url, 18));
+    record(
+        &app,
+        &format!("Replaced {name} on {}; the site {}", site.app, match healthy {
+            Some(true) => "came back up",
+            Some(false) => "did NOT answer its health check afterwards",
+            None => "was not checked afterwards",
+        }),
+    );
+    Ok(Replaced { healthy })
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(Busy(Mutex::new(())))
         .manage(PendingSignIn(Mutex::new(None)))
+        .manage(PendingFlySignIn(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             status, candidates, connect, sync, list_files, list_images, read_image, save, undo, last_change,
             update_check, update_install,
-            install_gh, install_git, sign_in_start, sign_in_finish, sign_in_cancel, create_fork, check_setup, deploy_status
+            install_gh, install_git, sign_in_start, sign_in_finish, sign_in_cancel, create_fork, check_setup, deploy_status,
+            hosting_status, fly_install, fly_sign_in_start, fly_sign_in_address, fly_sign_in_finish, fly_sign_in_cancel,
+            settings_list, setting_replace
         ])
         .build(tauri::generate_context!())
         .expect("the editor could not start")
@@ -457,6 +650,33 @@ pub fn run() {
                 if let Ok(mut waiting) = app.state::<PendingSignIn>().0.lock() {
                     waiting.take();
                 }
+                if let Ok(mut waiting) = app.state::<PendingFlySignIn>().0.lock() {
+                    waiting.take();
+                }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{choose_target, stamp};
+    use crate::fly::Site;
+
+    #[test]
+    fn test_mode_can_look_at_the_shops_settings_but_not_change_them() {
+        let shop = || Some(Site { app: "thedivinevine".into(), url: Some("https://example.org".into()) });
+        assert_eq!(choose_target(shop(), None, false), Some((shop().unwrap(), true)));
+        assert_eq!(choose_target(shop(), None, true), Some((shop().unwrap(), false)));
+        assert_eq!(choose_target(shop(), Some("  ".into()), true), Some((shop().unwrap(), false)));
+        // A stand-in app replaces the shop's, so trying a change never reaches the real one.
+        assert_eq!(choose_target(shop(), Some("practice-app".into()), true), Some((Site { app: "practice-app".into(), url: None }, true)));
+        assert_eq!(choose_target(None, None, false), None);
+    }
+
+    #[test]
+    fn writes_times_as_dates() {
+        assert_eq!(stamp(0), "1970-01-01 00:00:00Z");
+        assert_eq!(stamp(1_709_164_800), "2024-02-29 00:00:00Z");
+        assert_eq!(stamp(1_797_731_947), "2026-12-20 01:59:07Z");
+    }
 }

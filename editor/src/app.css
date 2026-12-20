@@ -138,3 +138,11 @@ input[type="date"], input[type="time"] {
 .topbar button.quiet { background: transparent; border: 1px solid currentColor; color: inherit; padding: 0.2rem 0.7rem; font-size: 0.85rem; margin-left: 0.75rem; opacity: 0.85; }
 .topbar button.quiet:hover:not(:disabled) { opacity: 1; }
 .checks li button { margin-left: 0.5rem; }
+.connection-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.connection-head .spacer { flex: 1; }
+.connection-head .hint { margin: 0; }
+.connection-actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+.steps { margin: 0.4rem 0 0.8rem; padding-left: 1.4rem; }
+.steps li { margin: 0.3rem 0; }
+input[type="password"] { width: 100%; padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fffdf8; }
+.invalid input[type="password"] { border-color: var(--danger); }

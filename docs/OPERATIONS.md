@@ -277,8 +277,18 @@ the old one. *(the wording in Apple's Calendar app was not checked while writing
 
 ### Putting a new value on the site
 
-Until the editor app has its own screen for this, it is done with Fly's command-line tool by someone
-signed in to the Fly account that owns the app. The owner types or pastes the value herself:
+**In the editor app:** the **Connections** button at the top. The first time, it offers to install Fly's
+tool and to sign in to Fly (a browser page opens; sign in there and approve). Then each setting is listed
+as "Set" or "Not set" with the date it last changed. **Replace…** shows where to get the new value, a
+field to paste it into, and what will happen; **Save and restart the site** stores it, waits for the site
+to come back, and says whether it did. The value goes from the field to Fly and nowhere else: it is not
+shown again, not written to the shop's files, and not put in the app's record (`actions.log` in the app's
+folder, which notes what was changed and when, never the value).
+
+Claude's part is to say which setting to open and to read the steps with her; the pasting is hers.
+
+**Without the app**, the same thing is done with Fly's command-line tool by someone signed in to the Fly
+account that owns the app:
 
 ```bash
 fly secrets set STRIPE_SECRET_KEY=the-new-value -a thedivinevine

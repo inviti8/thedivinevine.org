@@ -8,6 +8,7 @@
   import BookingScreen from './BookingScreen.svelte';
   import CategoriesScreen from './CategoriesScreen.svelte';
   import CheckScreen from './CheckScreen.svelte';
+  import ConnectionsScreen from './ConnectionsScreen.svelte';
   import JournalScreen from './JournalScreen.svelte';
   import ProductsScreen from './ProductsScreen.svelte';
   import Setup from './Setup.svelte';
@@ -42,6 +43,8 @@
   let update = $state<UpdateInfo | null>(null);
   let confirmingUpdate = $state(false);
   let checking = $state(false);
+  /** The screen for the server's settings (payments, email), which sits outside the shop's sections like Check setup does. */
+  let connecting = $state(false);
   /** Where the most recent publish has got to on its way to the live site. */
   let deploy = $state<Deploy | null>(null);
   let following = 0;
@@ -191,10 +194,11 @@
   {#if status?.testRepo}<span class="test-flag">Test mode</span>{/if}
   <span class="spacer"></span>
   {#if status?.repo && phase === 'ready'}<span class="where">{status.testRepo ? 'practice shop' : status.repo}</span>{/if}
-  {#if phase === 'ready'}<button type="button" class="quiet" disabled={busy} onclick={() => (checking = !checking)}>{checking ? 'Back to the shop' : 'Check setup'}</button>{/if}
+  {#if phase === 'ready' && !checking}<button type="button" class="quiet" disabled={busy} onclick={() => (connecting = !connecting)}>{connecting ? 'Back to the shop' : 'Connections'}</button>{/if}
+  {#if phase === 'ready' && !connecting}<button type="button" class="quiet" disabled={busy} onclick={() => (checking = !checking)}>{checking ? 'Back to the shop' : 'Check setup'}</button>{/if}
 </header>
 
-{#if phase === 'ready' && !checking}
+{#if phase === 'ready' && !checking && !connecting}
   <nav class="tabs" aria-label="Sections">
     {#each SECTIONS as s}
       <button type="button" class:current={section === s.id} aria-current={section === s.id ? 'page' : undefined}
@@ -215,6 +219,8 @@
     <Setup {status} onrecheck={start} onstatus={(s) => (status = s)} onconnected={(s) => { status = s; load(true); }} />
   {:else if phase === 'ready' && checking}
     <CheckScreen onclose={() => (checking = false)} />
+  {:else if phase === 'ready' && connecting}
+    <ConnectionsScreen onclose={() => (connecting = false)} />
   {:else if phase === 'ready'}
     {#if wanted}
       <div class="notice warn" role="alert">
