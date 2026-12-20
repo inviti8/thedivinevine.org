@@ -249,7 +249,10 @@ at the end.
   flagged as a virus by Windows (seen in the Inkternity and Keyternity repos).
 - **Test mode**: with `VINE_EDITOR_REPO` set to a git address or folder, the app publishes there
   instead of to GitHub, so it can be exercised without touching the shop (`editor/README.md`).
-- **Unsigned install** (first versions): macOS blocks the first launch. The walkthrough is: open the
+- **Releases**: pushing a tag like `editor-v0.1.0` builds both installers and publishes them on the
+  repository's Releases page, marked as a pre-release.
+- **Unsigned install** (first versions): the Mac app is signed "ad hoc" (no developer certificate), so
+  macOS blocks the first launch. The walkthrough is: open the
   app once and dismiss the warning, then System Settings → Privacy & Security → "Open Anyway", and
   confirm with her password. This is needed once per version installed.
 - **Signed install** (later): add the Apple Developer ID certificate and notarization credentials as

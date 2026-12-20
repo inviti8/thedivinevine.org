@@ -17,8 +17,11 @@ The owner's app for managing the shop without touching files or git. The design 
 Each section is hand-built for now. Making them data-driven (a description file per content folder,
 so sections can be added without a new app) is planned as a second pass.
 
-Not built yet: the guided sign-in and
-fork creation, following the deploy after a save, site updates, and the Claude (MCP) server.
+- First run: installing the GitHub tool, signing in, making the owner's own copy of the shop.
+- Site updates from the developer's repository, and following a publish until it is live.
+- Connections: the site's payment and email settings on Fly.
+
+Not built yet: the Claude (MCP) server. What has and hasn't been tried is in `docs/EDITOR.md` §5 and §8.
 
 ## Working on it
 

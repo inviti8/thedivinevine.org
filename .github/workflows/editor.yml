@@ -1,7 +1,8 @@
 # Builds the owner editor app (editor/) for the Mac and for Windows.
 # Run it by hand from the Actions tab, or push a tag like editor-v0.1.0.
-# The installers are attached to the run as downloads. They are not signed yet
-# (docs/EDITOR.md §9).
+# The installers are attached to the run as downloads; a tag also puts them on a
+# release page. They are not signed with a developer certificate yet
+# (docs/EDITOR.md §9); the Mac app is signed "ad hoc" so macOS offers "Open Anyway".
 name: Build the editor app
 
 on:
@@ -53,3 +54,33 @@ jobs:
           name: divine-vine-editor-${{ matrix.name }}
           path: ${{ matrix.installer }}
           if-no-files-found: error
+
+  # A tag like editor-v0.1.0 also publishes the installers as a release.
+  release:
+    if: startsWith(github.ref, 'refs/tags/editor-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'EOF'
+          The shop owner's editor app. An early version for testing.
+
+          **Mac**: download the `.dmg`, open it and drag the app to Applications. The first time you open
+          the app, macOS will refuse because it isn't from the App Store. Close that message, then open
+          System Settings, go to Privacy & Security, scroll down, and click "Open Anyway". This is needed
+          once for each version.
+
+          **Windows**: download and run the `.msi`. If Windows shows "Windows protected your PC", click
+          "More info", then "Run anyway".
+          EOF
+          gh release create "$TAG" installers/* --repo "$GITHUB_REPOSITORY" --title "Shop Editor ${TAG#editor-v}" --notes-file notes.md --prerelease
