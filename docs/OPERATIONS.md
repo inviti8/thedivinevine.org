@@ -156,6 +156,150 @@ See also "Booking" below for how times are worked out.
   time. Both the client and the owner get an email saying so; the owner refunds in Stripe or agrees
   another time by hand.
 
+## Secrets
+
+The site needs a handful of secret values to take payments and send email. This section says what each
+one is, exactly where it comes from, and how to replace it. It is written so that Claude can walk the
+owner through it one click at a time.
+
+**Rules for Claude.** Never ask the owner to paste a secret into the chat, and never repeat one. Tell her
+where to click, and have her copy the value straight from the provider's page into the place that stores
+it (see "Putting a new value on the site"). To check a secret, check that it is *set* and that the thing
+it is for *works*; never look at its value.
+
+Button and menu names below were taken from each provider's documentation in December 2026. Providers
+rename things. If a name isn't on the screen, look for the nearest match and say so, rather than guessing.
+
+### The list
+
+| Name on the site | What it is | Comes from | Replace it when |
+|---|---|---|---|
+| `STRIPE_SECRET_KEY` | Lets the site create payment pages | Stripe, API keys page | It may have leaked; Stripe says it is expiring |
+| `STRIPE_WEBHOOK_SECRET` | Proves a "payment succeeded" message really came from Stripe | Stripe, Webhooks page | It may have leaked; the webhook was deleted and made again |
+| `FORWARD_EMAIL_PASSWORD` | Lets the site send email as the shop's sending mailbox | Forward Email, the mailbox's "Generate Password" | It may have leaked; email stops with "authentication failed" |
+| `EMAIL_FROM` | The address email is sent from (not secret) | Chosen; must be a mailbox that exists in Forward Email | The sending address changes |
+| `OWNER_EMAIL` | Where order and booking notices go (not secret) | Chosen | The owner wants them elsewhere |
+| `SIGNING_SECRET` | A long random value that makes booking and newsletter links tamper-proof | Made up; nobody needs to know it | Only if it may have leaked |
+| `OWNER_ICS_URL` | The private address of the owner's "busy" calendar | iCloud, calendar sharing | The calendar is shared afresh |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `BUCKET_NAME` | Where database backups are stored | Created by Fly (`fly storage create`) | See "Backups" |
+
+One more lives somewhere else: `FLY_API_TOKEN`, which lets GitHub publish the site. It is stored in the
+shop's repository on GitHub, not on the site. See "A publish failed".
+
+### Stripe: the secret key (`STRIPE_SECRET_KEY`)
+
+1. Sign in at `dashboard.stripe.com` and open `dashboard.stripe.com/apikeys`.
+2. **Check the mode first.** The page shows either sandbox keys or live keys, with a toggle between
+   "sandbox mode" and "live mode". The real shop uses **live**. A live secret key starts with
+   `sk_live_` (or `rk_live_`); one starting `sk_test_` takes no real money.
+3. To replace the key the site uses:
+   1. Find it in the list (its name and the note on it should say it is the shop's site).
+   2. Open the "⋯" menu on that row and choose **Rotate key**.
+   3. Under **Expiration**, pick a time about an hour ahead, not "Now". The old key keeps working until
+      then, so the shop doesn't stop taking payments while the new one is put in place.
+   4. Click **Rotate API key**. The new key is shown **once**; in live mode it can never be shown again.
+      Click it to copy it.
+   5. Put it on the site straight away (see "Putting a new value on the site").
+   6. Back in Stripe, in **Add a note**, write where it now lives ("The Divine Vine site on Fly"), and
+      click **Rotate**.
+4. If the new key is lost before it is stored, nothing is broken: rotate again.
+5. Afterwards, place a test order (see "Checking a replacement worked").
+
+Things that confuse people here:
+
+- The **publishable key** (`pk_…`) on the same page is not needed. The site doesn't use it.
+- "Create secret key" makes an *additional* key. That is only needed if the site's key was deleted
+  outright; then choose full access, name it for the site, and store it the same way.
+- Stripe recommends keys limited to what is needed ("restricted keys"). The site only creates and reads
+  Checkout Sessions, so a key limited to that should work. *(not tried with this site; use a full-access
+  key unless someone has tested it)*
+
+### Stripe: the webhook secret (`STRIPE_WEBHOOK_SECRET`)
+
+Stripe tells the site about each payment by calling `https://<site address>/api/webhook`. The secret is
+how the site knows the call is genuine. It belongs to that one webhook, and **live and sandbox have
+different ones**.
+
+1. Open `dashboard.stripe.com/webhooks` (the "Webhooks" tab of what Stripe calls Workbench). Check the
+   mode, as above.
+2. Click the destination whose address ends in `/api/webhook`.
+3. **To see the current secret**: click to reveal the signing secret. It starts with `whsec_`.
+4. **To replace it**: open the "⋯" menu and choose **Roll secret**. Choose to keep the old one valid for
+   a while (up to 7 days is offered; a day is plenty) rather than expiring it at once. Copy the new
+   secret and put it on the site.
+5. **If the webhook doesn't exist** (deleted, or the site moved to a new address), make it:
+   1. Click **Create an event destination** (it may read "Create new destination" or "Add destination").
+   2. Events from **your account**. If asked for a payload format, choose **Snapshot**.
+   3. Select exactly these four events: `checkout.session.completed`,
+      `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+      `checkout.session.expired`.
+   4. Destination type **Webhook endpoint**; **Endpoint URL** `https://<site address>/api/webhook`.
+   5. Create it, reveal the signing secret, and put it on the site.
+6. To check: on the destination's **Event deliveries** tab, recent deliveries should show success. A
+   failed one can be sent again with **Resend**. `[webhook] signature verification failed` in the site's
+   logs means the secret on the site is not this destination's secret.
+
+### Forward Email: the sending password (`FORWARD_EMAIL_PASSWORD`)
+
+The site sends mail by signing in as one mailbox: the address in `EMAIL_FROM`. The secret is that
+mailbox's *generated* password. It is **not** the password for signing in to forwardemail.net, and it is
+not the account's API key.
+
+1. Sign in at `forwardemail.net`. Go to **My Account**, then **Domains**, choose the shop's domain, then
+   **Aliases** (it may read "Mailboxes").
+2. Find the alias that matches `EMAIL_FROM` (at launch: `orders@` the shop's domain).
+3. Click **Generate Password** next to it. The password is shown once. Copy it and put it on the site.
+4. Assume the old password stops working the moment a new one is generated. Any email the site tries to
+   send between then and the new value reaching the site is lost, not queued. Do this at a quiet time and
+   don't pause between the two steps.
+5. If that mailbox is also set up in a mail app on a phone or computer, the app needs the new password too.
+
+If email fails with "sender not allowed" or similar, the password is not the problem: under **My Account**,
+**Domains**, the domain's **Settings**, **Outbound SMTP Configuration** must show sending as approved and
+the DNS records as verified.
+
+### The signing secret (`SIGNING_SECRET`)
+
+It comes from nowhere: it is any random text of at least 32 characters. Changing it makes **every link
+already sent stop working**: "manage your booking" links in confirmation emails, the owner's
+confirm-or-decline links, and newsletter confirm and unsubscribe links. Bookings themselves are not
+affected. So change it only if it has leaked, and afterwards tell anyone with an upcoming booking to
+write in if they need to change it.
+
+A new one: `openssl rand -base64 48`.
+
+### The calendar address (`OWNER_ICS_URL`)
+
+On an iPhone or Mac, in Calendar: the "Unavailable" calendar's share settings, **Public Calendar** on,
+then copy the link. Anyone with the link can read that calendar, which is why it holds only "busy" blocks
+and why it is treated as a secret. Turning Public Calendar off and on again makes a new link and kills
+the old one. *(the wording in Apple's Calendar app was not checked while writing this)*
+
+### Putting a new value on the site
+
+Until the editor app has its own screen for this, it is done with Fly's command-line tool by someone
+signed in to the Fly account that owns the app. The owner types or pastes the value herself:
+
+```bash
+fly secrets set STRIPE_SECRET_KEY=the-new-value -a thedivinevine
+```
+
+The site restarts by itself with the new value, which takes under a minute. Several values can be set in
+one command, separated by spaces. `fly secrets list -a thedivinevine` shows the names and when each was
+last changed, never the values.
+
+### Checking a replacement worked
+
+- Any secret: `/api/health` answers with `"ok": true` once the site has restarted.
+- `STRIPE_SECRET_KEY`: put something in the basket and press Checkout. Stripe's payment page opening is
+  the proof; there is no need to pay.
+- `STRIPE_WEBHOOK_SECRET`: in Stripe, the destination's **Event deliveries** show success for the next
+  real payment, or for an older event after **Resend**.
+- `FORWARD_EMAIL_PASSWORD`: send a message through the site's contact form; it should arrive at the
+  owner's address.
+- `SIGNING_SECRET`: sign up to the newsletter with your own address; the confirm link in the email
+  should work.
+
 ## Checking the site
 
 Open `https://<site address>/api/health`. A healthy site answers:
