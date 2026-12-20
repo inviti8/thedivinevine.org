@@ -5,12 +5,14 @@
   import { onMount } from 'svelte';
   import type { ArtHost } from '~/art/host';
   import { scene } from '~/art/scene';
+  import { artLayerOn } from '~/art/toggle';
 
   let canvas = $state<HTMLCanvasElement>();
   let shown = $state(false);
 
   onMount(() => {
-    if (!scene.enabled || !canvas) return;
+    // The site-wide switch, unless this browser was given ?art=on or ?art=off.
+    if (!canvas || !artLayerOn(scene.enabled)) return;
     let host: ArtHost | null = null;
     let gone = false;
 

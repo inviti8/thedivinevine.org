@@ -187,7 +187,9 @@ No sample art is available yet, so the layer ships with stubs. It is wired end-t
 - **`PlaceholderAdapter`** stands in for real art: a procedural Three.js scene (slow drifting gold "stars" plus a crescent). Its named states (`idle`, `bloom`, `sway`, `curl`) visibly change, so per-view triggers, view-transition persistence, reduced-motion fallback and performance can be tested now.
 - **`GltfAdapter`** is implemented (it is standard Three.js), but nothing references a `.glb` until art arrives.
 - **`SkelformAdapter`** is an interface-only stub that logs "not yet supported". It will be implemented once a sample `.skf` is available to validate the format.
-- The art layer can be switched off in the scene config (`enabled: false`).
+- The art layer can be switched off in the scene config (`enabled: false`). One browser can override that with
+  `?art=on` or `?art=off` on any page (remembered; `?art=default` forgets it), to work on the art or preview it
+  while it is off for everyone else.
 
 **Built 2026-12-19** in `src/art/` (`types.ts`, `scene.ts`, `routes.ts`, `host.ts`, `placeholder.ts`, `gltf.ts`,
 `skelform.ts`) and `src/components/ArtLayer.svelte`.
@@ -199,6 +201,13 @@ No sample art is available yet, so the layer ships with stubs. It is wired end-t
 - Checked in a desktop browser: the canvas and its animation carry on across page changes, each page's
   state is applied, reduced motion draws exactly one frame per page, and clicks pass through.
 - **Not checked**: frame rate and battery use on a real phone; `GltfAdapter` with a real file.
+
+**DragonBones (2026-12-19):** the first real art is being made as a DragonBones animation, not in SkelForm.
+That needs a `DragonBonesAdapter`, which is not written yet: it will read the exported skeleton file
+(`*_ske.json`), atlas description (`*_tex.json`) and atlas image (`*_tex.png`), draw each slot as a textured
+quad in the same Three.js scene, and expose the armature's animations as the named states. It is to be
+written against the first real export, because which features the art uses (meshes, IK, colour changes)
+decides how much of the format has to be supported.
 
 Risks:
 

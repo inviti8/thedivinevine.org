@@ -1,5 +1,5 @@
 // POST /api/contact against the in-memory database. Emails are logged, not sent (debug mode).
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { POST } from '~/pages/api/contact';
 import { createTestDb } from './db';
 
@@ -14,7 +14,7 @@ function post(body: unknown, env: Record<string, unknown>) {
   return POST({ request, locals: { runtime: { env } } } as never) as Promise<Response>;
 }
 
-let log: ReturnType<typeof vi.spyOn>;
+let log: MockInstance<typeof console.log>;
 const emails = () => log.mock.calls.map(([l]) => String(l)).filter((l) => l.startsWith('[email:debug]'));
 
 beforeEach(() => {

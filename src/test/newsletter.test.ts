@@ -1,5 +1,5 @@
 // The newsletter flow end to end: subscribe → confirm link → unsubscribe link.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { parseEnv } from '~/lib/env';
 import { subscriberStatus, unsubscribeUrl } from '~/lib/newsletter';
 import { signToken } from '~/lib/tokens';
@@ -28,7 +28,7 @@ function post(locals: object, body: unknown, ip = '1.2.3.4') {
 const visit = (handler: typeof confirm, locals: object, url: string) =>
   handler({ request: new Request(url), locals } as never) as Promise<Response>;
 
-let log: ReturnType<typeof vi.spyOn>;
+let log: MockInstance<typeof console.log>;
 const logged = (prefix: string) => log.mock.calls.map(([l]) => String(l)).filter((l) => l.startsWith(prefix));
 const confirmLink = () => logged('[newsletter:debug]').at(-1)!.split(': ').pop()!;
 

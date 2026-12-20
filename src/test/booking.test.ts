@@ -1,7 +1,7 @@
 // Booking end to end through the API routes, with the in-memory database, the real
 // settings in src/data/booking.json and a frozen clock. Emails are logged, not sent.
 import Stripe from 'stripe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { runBookingJobs } from '~/lib/booking';
 import { getBookingBySession } from '~/lib/bookings';
 import { parseEnv } from '~/lib/env';
@@ -85,7 +85,7 @@ const paidSession = (id: string, bookingId: string, over: Record<string, unknown
   payment_status: 'paid', status: 'complete', livemode: false, payment_intent: 'pi_bk', amount_total: PAID.priceUsd * 100, ...over,
 });
 
-let log: ReturnType<typeof vi.spyOn>;
+let log: MockInstance<typeof console.log>;
 const logged = (prefix: string) => log.mock.calls.map(([l]) => String(l)).filter((l) => l.startsWith(prefix));
 const emails = () => logged('[email:debug]');
 const link = (who: 'owner' | 'client') =>

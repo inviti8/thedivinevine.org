@@ -1,7 +1,7 @@
 // End-to-end through POST /api/webhook with real Stripe signatures and the
 // in-memory database. Lives outside src/pages so Astro doesn't treat it as a route.
 import Stripe from 'stripe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { POST } from '~/pages/api/webhook';
 import { createOrder, getOrderBySession, setOrderSession } from '~/lib/orders';
 import { createTestDb } from './db';
@@ -52,7 +52,7 @@ async function deliver(locals: object, type: string, object: object, id = 'evt_1
   return POST({ request, locals } as never) as Promise<Response>;
 }
 
-let log: ReturnType<typeof vi.spyOn>;
+let log: MockInstance<typeof console.log>;
 const emailsSent = () => log.mock.calls.filter(([line]) => String(line).startsWith('[email:debug]'));
 
 beforeEach(() => {

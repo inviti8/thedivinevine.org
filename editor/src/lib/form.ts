@@ -28,7 +28,7 @@ export function slugify(name: string): string {
 }
 
 /** Problems the shared rules found that the plain-words checks did not: a safety net. */
-export function backstop(problems: Problems, issues: { path: (string | number)[] }[]): Problems {
+export function backstop(problems: Problems, issues: { path: PropertyKey[] }[]): Problems {
   for (const issue of issues) {
     const key = issue.path.join('.') || 'form';
     const covered = Object.keys(problems).some((k) => k === key || key.startsWith(k + '.') || k.startsWith(key + '.'));

@@ -49,7 +49,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
 const actionRequest = z.object({
   t: z.string(),
   action: z.enum(['confirm', 'decline', 'cancel', 'move']),
-  start: z.string().datetime().optional(),
+  start: z.iso.datetime().optional(),
 });
 
 export const POST: APIRoute = async ({ request, locals }) => {

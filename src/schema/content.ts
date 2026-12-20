@@ -4,7 +4,7 @@
 //
 // Each schema is a function of `z` because the two users bring their own copy
 // of zod: the site uses Astro's, the editor bundles its own.
-import type { z as Zod, ZodTypeAny } from 'zod';
+import type { z as Zod, ZodType } from 'zod';
 
 type Z = typeof Zod;
 
@@ -12,7 +12,7 @@ type Z = typeof Zod;
  * `category` is how a product names its category: the site passes a reference
  * to the categories collection, the editor a list of the categories that exist.
  */
-export const productSchema = <C extends ZodTypeAny>(z: Z, category: C) =>
+export const productSchema = <C extends ZodType>(z: Z, category: C) =>
   z.object({
     name: z.string(),
     category,

@@ -19,7 +19,7 @@ const MAX_UPCOMING = 2;
 
 const holdRequest = z.object({
   type: z.string(),
-  start: z.string().datetime(),
+  start: z.iso.datetime(),
   name: z.string().trim().min(1).max(100),
   email: emailField,
   phone: z.string().trim().max(40).optional(),

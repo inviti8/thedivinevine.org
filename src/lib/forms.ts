@@ -4,7 +4,7 @@
 import { z } from 'astro/zod';
 import type { Db } from './db';
 
-export const emailField = z.string().trim().toLowerCase().max(254).email();
+export const emailField = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
 /** Bots fill every input; people never see this one. The forms name it "website". */
 export const isBot = (body: unknown) =>

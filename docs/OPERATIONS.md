@@ -259,8 +259,7 @@ once before launch (EDITOR.md §11, handoff).
   the time had been taken. They have no booking. Arrange a new time by email or refund them.
 - **Bookings stay open when the calendar can't be read.** This is a choice, not an accident: the
   alternative is to stop taking bookings whenever iCloud is slow. The cost is that a time the owner has
-  blocked could be booked while the calendar is unreadable. **[OPEN]** for the owner: keep it this way, or
-  pause paid bookings while `calendar` is `failing`.
+  blocked could be booked while the calendar is unreadable. Decided 2026-12-19: keep it this way.
 - **Blocking a day without the calendar.** Add a row to the `blocked_dates` table (date as `YYYY-MM-DD`
   in the booking time zone). There is no screen for this yet.
 

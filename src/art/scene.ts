@@ -5,6 +5,8 @@
 import type { ArtSceneConfig } from './types';
 
 export const scene: ArtSceneConfig = {
+  // The switch for every visitor. One browser can differ: open any page with ?art=on or ?art=off
+  // (see ./toggle.ts), so the art can be previewed while this is false.
   enabled: true,
   assets: [{ id: 'sky', type: 'placeholder' }],
   defaultState: { sky: 'idle' },

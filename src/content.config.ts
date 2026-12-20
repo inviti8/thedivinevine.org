@@ -1,4 +1,5 @@
-import { defineCollection, reference, z } from 'astro:content';
+import { defineCollection, reference } from 'astro:content';
+import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
 // The rules themselves live in src/schema, shared with the owner editor app.
 import { categorySchema, journalSchema, productSchema } from './schema/content';

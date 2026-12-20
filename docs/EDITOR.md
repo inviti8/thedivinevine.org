@@ -284,7 +284,7 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
 ## 12. Open questions
 
 5. **Where the content checks run for Claude.** The form rules are TypeScript (shared with the site),
-   but the MCP server is planned as the Rust binary. Decide before step 7 is started. The options:
+   but the MCP server is planned as the Rust binary. **Decided 2026-12-19: option A.** The options were:
 
    | | How | For | Against |
    |---|---|---|---|
@@ -294,7 +294,7 @@ The site build only reads `src/`, `public/` and its config files, so `editor/` d
    | **D** | Write the MCP server in TypeScript and ship it as a Claude desktop extension, if those turn out to bring their own Node. | One set of rules, no second copy. | Depends on the unanswered question in §8 "Connecting Claude". Server actions would still need the app for their dialogs, so there would be two programs to keep in step. |
    | **E** | No check before saving; the publish checks reject bad content. | Nothing to build. | Claude learns of a mistake minutes later, from a failed publish, and the bad change is already in the shop's history. |
 
-   **Recommendation: A.** It is the only option where "every tool goes through the same code as the
+   **A was chosen.** It is the only option where "every tool goes through the same code as the
    app's own screens" (§8) stays literally true, and its one real cost, that the app must be open, is
    already required by the guard rails. E remains as the backstop it already is.
 

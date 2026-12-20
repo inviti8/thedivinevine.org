@@ -95,7 +95,9 @@ Nothing is deployed yet, so this is a code change, not a migration of live data.
 - [x] Per-view triggers on `astro:page-load`; `GltfAdapter` (written, not run with a real file); SkelForm stub
 - [x] Reduced-motion / no-WebGL fallback, hidden-tab pause, DPR cap
 - [ ] Performance check on a real phone (frame rate, battery, whether the stars get in the way of reading)
-- [ ] Real art: a `.glb` to try `GltfAdapter` with; a sample `.skf` before the SkelForm adapter is written
+- [x] On/off switch: `enabled` in `src/art/scene.ts` for everyone; `?art=on` / `?art=off` for one browser
+- [ ] `DragonBonesAdapter`, written against the first export of the real art (DESIGN.md §5)
+- [ ] A `.glb` to try `GltfAdapter` with, if 3D art is ever used
 
 ## F. Launch (DESIGN.md §11.6)
 
@@ -136,8 +138,12 @@ manage content through forms. Build order is in EDITOR.md §11.
 
 ## Notes
 
-- **zod is pinned to v3** as a direct dependency. Without it the built server picked up zod 4 (pulled in by
-  the sitemap package) while development used Astro's zod 3, and `booking.json` failed validation in the build.
+- **Upgraded 2026-12-19** to Astro 7, `@astrojs/node` 11, zod 4 and vitest 5 (site and editor), to clear the
+  security advisories. **Node 22.23.4 or newer is now required** to build or run the site; Fly and GitHub
+  use the newest Node 22 already. What `npm audit` still lists is one CSS parser used while building
+  (inside Astro's SVG tooling), for which no fixed release exists yet.
+- **zod is a direct dependency on purpose**, at the same major version Astro uses (4). When it was left to
+  chance, the built server and development got different versions and `booking.json` failed in the build.
 - **npm 8 bug**: a global npm 8.x crashes with `Cannot read properties of null (reading 'edgesOut')` when
   adding packages. Use npm 10+ (bundled with Node 22) or `npx npm@10 install …`.
 - Newsletter tokens are signed links (`tokens.ts`), so `subscribers` has no stored `token` column

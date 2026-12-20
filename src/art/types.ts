@@ -45,7 +45,7 @@ export interface ArtAsset {
 }
 
 export interface ArtSceneConfig {
-  /** false switches the whole layer off: no canvas work, no Three.js download. */
+  /** false switches the layer off for everyone (no canvas work, no Three.js download), except a browser opened with ?art=on. */
   enabled: boolean;
   assets: ArtAsset[];
   /** The state each asset is in when a page asks for nothing: { assetId: stateName }. */

@@ -12,12 +12,13 @@ export const bookingSchema = (z: Z) => {
   const weekday = z.enum(WEEKDAYS);
   const meeting = z.object({
     format: z.enum(['video', 'phone', 'in-person']),
-    url: z.string().url().or(z.literal('')),
+    url: z.url().or(z.literal('')),
     note: z.string(),
   });
   return z.object({
     timezone: z.string(),
-    weeklyHours: z.record(weekday, z.array(z.tuple([hhmm, hhmm]))),
+    // A day that is left out is a closed day.
+    weeklyHours: z.partialRecord(weekday, z.array(z.tuple([hhmm, hhmm]))),
     slotIntervalMin: z.number().int().positive(),
     bufferMin: z.number().int().nonnegative(),
     minNoticeHours: z.number().nonnegative(),
